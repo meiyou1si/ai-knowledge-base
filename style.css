@@ -220,3 +220,6 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
 .quiz-types .hint{grid-column:1/-1}
 .quiz-type-name{min-width:96px}
 @media (max-width:560px){.quiz-types{grid-template-columns:1fr}}
+.quiz-type-name{white-space:nowrap;flex:none}
+.quiz-type-row{gap:8px}
+.quiz-type-row input[type="number"]{width:60px}
