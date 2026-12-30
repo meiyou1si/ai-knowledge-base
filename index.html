@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Knowledge Base · AI 知识点总结库</title>
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <!-- KaTeX：公式教科书排版。CDN 不可用时自动降级为纯文本公式，不乱码。 -->
@@ -97,6 +97,7 @@
       <label>文件路径<input id="ghPath" type="text" placeholder="data/entries.json"></label>
       <label>令牌（Token）<input id="ghToken" type="password" placeholder="github_pat_…（只存本机浏览器）"></label>
       <p class="warning">警告：令牌只存本机浏览器（localStorage），不进导出文件；勿在公共电脑上保存。建议用细粒度令牌（Fine-grained token），只授权这一个仓库的 Contents 读写权限。</p>
+      <label class="checkbox"><input id="ghAutoSync" type="checkbox"> 自动同步（条目或题库变化后约 8 秒自动推送到 GitHub）</label>
       <div class="row">
         <button id="ghPullBtn" class="btn">从 GitHub 拉取</button>
         <button id="ghPushBtn" class="btn">推送到 GitHub</button>
@@ -167,6 +168,6 @@
   <button id="mNavQuiz">AI 出题</button>
   <button id="mNavAsk">向 AI 提问</button>
 </nav>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

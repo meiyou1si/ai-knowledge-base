@@ -166,6 +166,13 @@ function loadEntries(){
 function saveEntries(){
   try{ const prev = localStorage.getItem(LS_ENTRIES); if(prev) localStorage.setItem("akb_entries_backup", prev); }catch(e){}
   localStorage.setItem(LS_ENTRIES, JSON.stringify(entries));
+  scheduleAutoSync();
+}
+let autoSyncTimer = null, suppressAutoSync = false;
+function scheduleAutoSync(){
+  if(suppressAutoSync || !settings?.autoSync || !settings.github?.repo || !settings.github?.token) return;
+  clearTimeout(autoSyncTimer);
+  autoSyncTimer = setTimeout(() => { ghPush(true).catch(() => {}); }, 8000);
 }
 function loadSettings(){
   let saved = {};
@@ -176,6 +183,7 @@ function loadSettings(){
     key:"",
     model:PROVIDERS[DEFAULT_PROVIDER].model,
     storeMode:"auto",
+    autoSync:false,
     ...saved,
     github:{repo:"", branch:"main", path:"data/entries.json", token:"", ...(saved.github || {})}
   };
@@ -202,6 +210,7 @@ function saveQuizBank(){
   idbKv("readwrite", st => st.put(quizBank, "quizBank")).catch(() => {});
   try{ localStorage.setItem(LS_QUIZ_BANK, JSON.stringify(quizBank)); }
   catch(e){ localStorage.removeItem(LS_QUIZ_BANK); /* 空间不足时只存 IndexedDB，把 localStorage 留给条目 */ }
+  scheduleAutoSync();
 }
 async function loadQuizBankFromIdb(){
   try{
@@ -233,6 +242,7 @@ function render(){
   else if(view.type === "quiz") renderQuiz();
   else if(view.type === "bank") renderBank();
   else if(view.type === "bankDetail") renderBankDetail(view.id);
+  else if(view.type === "graph") renderGraph();
   else renderSubject(view.subject);
   $("#subjectList").innerHTML = [...subjects().keys()].map(s => `<option value="${esc(s)}">`).join("");
 }
@@ -241,7 +251,8 @@ function renderDir(){
   const map = subjects();
   let html = `<button class="dir-subject-row" data-home="1">首页总览<span class="count">${entries.length} 条</span></button>
     <button class="dir-subject-row ${view.type==="quiz"?"current":""}" data-open-quiz="1">AI 出题</button>
-    <button class="dir-subject-row ${view.type==="bank"||view.type==="bankDetail"?"current":""}" data-open-bank="1">题库<span class="count">${quizBank.length} 套</span></button>`;
+    <button class="dir-subject-row ${view.type==="bank"||view.type==="bankDetail"?"current":""}" data-open-bank="1">题库<span class="count">${quizBank.length} 套</span></button>
+    <button class="dir-subject-row ${view.type==="graph"?"current":""}" data-open-graph="1">知识图谱</button>`;
   for(const [subject, chapters] of map){
     const total = [...chapters.values()].reduce((n, a) => n + a.length, 0);
     const open = expanded.has(subject);
@@ -440,6 +451,52 @@ function doSearch(q){
     ).join("");
   } else box.innerHTML = `<div class="search-item">没有找到相关知识点</div>`;
   box.hidden = false;
+}
+
+function renderGraph(){
+  const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
+  const map = subjects();
+  const W = 920, H = 640, cx = W/2, cy = H/2;
+  const subjectList = [...map.keys()];
+  const pos = new Map();
+  subjectList.forEach((subject, si) => {
+    const list = [...map.get(subject).values()].flat();
+    const ang = subjectList.length === 1 ? -Math.PI/2 : (si / subjectList.length) * Math.PI * 2 - Math.PI/2;
+    const scx = subjectList.length === 1 ? cx : cx + Math.cos(ang) * W * 0.30;
+    const scy = subjectList.length === 1 ? cy : cy + Math.sin(ang) * H * 0.30;
+    const R = Math.max(46, Math.min(120, 26 + list.length * 9));
+    list.forEach((e, i) => {
+      const a = list.length === 1 ? 0 : (i / list.length) * Math.PI * 2;
+      pos.set(e.id, {x:scx + Math.cos(a) * R, y:scy + Math.sin(a) * R * 0.82, subject, chapter:e.chapter, e});
+    });
+    pos.set("__subject__" + subject, {x:scx, y:scy, subject, label:true});
+  });
+  let edges = "", nodes = "";
+  for(const [subject, chapters] of map){
+    const c = pos.get("__subject__" + subject);
+    for(const list of chapters.values()){
+      for(let i = 0; i < list.length; i++){
+        const a = pos.get(list[i].id);
+        edges += `<line x1="${c.x}" y1="${c.y}" x2="${a.x}" y2="${a.y}" class="graph-edge"/>`;
+        if(i > 0){
+          const b = pos.get(list[i-1].id);
+          edges += `<line x1="${b.x}" y1="${b.y}" x2="${a.x}" y2="${a.y}" class="graph-edge chapter"/>`;
+        }
+      }
+    }
+  }
+  for(const [id, n] of pos){
+    if(n.label){
+      nodes += `<g class="graph-subject"><circle cx="${n.x}" cy="${n.y}" r="17" fill="${subjectColor(n.subject)}"/><text x="${n.x}" y="${n.y + 32}" text-anchor="middle">${esc(n.subject)}</text></g>`;
+    } else {
+      const title = n.e.title.length > 9 ? n.e.title.slice(0, 9) + "…" : n.e.title;
+      nodes += `<g class="graph-node" data-related="${n.e.id}"><circle cx="${n.x}" cy="${n.y}" r="7" fill="${subjectColor(n.subject)}" ${n.e.mastery === "weak" ? `stroke="#d97706" stroke-width="3"` : ""}/><text x="${n.x}" y="${n.y - 12}" text-anchor="middle">${esc(title)}</text></g>`;
+    }
+  }
+  $("#main").innerHTML = `<div class="breadcrumb"><button data-home="1">首页</button> / <span>知识图谱</span></div>
+    <h1>知识图谱</h1>
+    <div class="stats">共 ${entries.length} 条 · ${subjectList.length} 个科目。同章条目相连，橙圈是「还不熟」，点节点跳转到条目。</div>
+    ${entries.length ? `<svg class="graph" viewBox="0 0 ${W} ${H}" role="img">${edges}${nodes}</svg>` : `<div class="empty">还没有知识点，先添加或提问入库。</div>`}`;
 }
 
 /* ---------- 条目增删改 ---------- */
@@ -698,6 +755,7 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   if(t.closest("[data-open-quiz]")){ openQuiz(); return; }
   if(t.closest("[data-open-bank]")){ openBank(); return; }
+  if(t.closest("[data-open-graph]")){ view = {type:"graph"}; render(); return; }
   const bankOpen = t.closest("[data-bank-open]");
   if(bankOpen){ view = {type:"bankDetail", id:bankOpen.dataset.bankOpen}; render(); window.scrollTo({top:0}); return; }
   const bankDl = t.closest("[data-bank-download]");
@@ -913,6 +971,7 @@ function fillSettings(){
   $("#ghBranch").value = settings.github.branch || "main";
   $("#ghPath").value = settings.github.path || "data/entries.json";
   $("#ghToken").value = settings.github.token || "";
+  $("#ghAutoSync").checked = settings.autoSync === true;
   $("#ghStatus").textContent = "";
   showProviderGuide($("#providerPreset").value);
 }
@@ -923,6 +982,7 @@ function collectSettings(){
     key:$("#apiKey").value.trim(),
     model:$("#apiModel").value.trim(),
     storeMode:$("#storeMode").value,
+    autoSync:$("#ghAutoSync").checked,
     github:{
       repo:$("#ghRepo").value.trim(),
       branch:$("#ghBranch").value.trim() || "main",
@@ -951,8 +1011,8 @@ $("#settingsSave").addEventListener("click", () => {
 });
 
 /* GitHub 同步（可选）：令牌只存 localStorage；条目与题库分两个文件同步，条目文件保持数组格式兼容 MCP */
-function ghConfig(){
-  collectSettings();
+function ghConfig(collect = true){
+  if(collect) collectSettings();
   const {repo, branch, path, token} = settings.github;
   if(!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error("仓库格式应为 owner/repo，如 yourname/knowledge-base");
   if(!token) throw new Error("请先填 GitHub 令牌（建议细粒度令牌，只授权该仓库 Contents 读写）");
@@ -996,6 +1056,7 @@ async function ghPull(){
     const list = Array.isArray(parsed) ? parsed : parsed.entries;
     if(!Array.isArray(list)) throw new Error("远端文件不是条目数组，无法合并");
     let n = 0;
+    suppressAutoSync = true;
     for(const item of list){
       if(item.subject && item.chapter && item.title && item.content){
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
@@ -1011,6 +1072,7 @@ async function ghPull(){
       const qParsed = JSON.parse(base64ToUtf8((await qResp.json()).content || ""));
       qn = mergeQuizBank(Array.isArray(qParsed) ? qParsed : qParsed.quizBank);
     } else if(qResp.status !== 404) throw new Error("题库文件拉取失败：" + ghError(qResp.status));
+    suppressAutoSync = false;
     render();
     status.textContent = `拉取完成，合并 ${n} 条知识点${qn ? `、${qn} 套题库` : ""}（同科目相似标题已合并更新）。`;
   }catch(err){
@@ -1018,13 +1080,12 @@ async function ghPull(){
     status.textContent = "拉取失败：" + err.message;
   }finally{ $("#ghPullBtn").disabled = false; }
 }
-async function ghPush(){
+async function ghPush(silent = false){
   const status = $("#ghStatus");
-  status.className = "ask-status";
-  $("#ghPushBtn").disabled = true;
+  if(!silent){ status.className = "ask-status"; $("#ghPushBtn").disabled = true; }
   try{
-    const cfg = ghConfig();
-    status.textContent = "正在推送到 GitHub…";
+    const cfg = ghConfig(!silent);
+    if(!silent) status.textContent = "正在推送到 GitHub…";
     let sha;
     const head = await fetch(`${cfg.url}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
     if(head.ok) sha = (await head.json()).sha;
@@ -1055,11 +1116,11 @@ async function ghPush(){
       })
     });
     if(!qResp.ok) throw new Error("题库文件推送失败：" + ghError(qResp.status));
-    status.textContent = `推送完成，${entries.length} 条知识点写入 ${cfg.path}，${quizBank.length} 套题库写入 ${cfg.quizPath}（不含设置与令牌）。`;
+    if(!silent) status.textContent = `推送完成，${entries.length} 条知识点写入 ${cfg.path}，${quizBank.length} 套题库写入 ${cfg.quizPath}（不含设置与令牌）。`;
   }catch(err){
-    status.className = "ask-status err";
-    status.textContent = "推送失败：" + err.message;
-  }finally{ $("#ghPushBtn").disabled = false; }
+    if(!silent){ status.className = "ask-status err"; status.textContent = "推送失败：" + err.message; }
+    else throw err;
+  }finally{ if(!silent) $("#ghPushBtn").disabled = false; }
 }
 $("#ghPullBtn").addEventListener("click", ghPull);
 $("#ghPushBtn").addEventListener("click", ghPush);

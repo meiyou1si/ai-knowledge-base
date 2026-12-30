@@ -228,3 +228,9 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
 .history-item:last-child{border-bottom:none}
 .history-item p{margin:4px 0}
 .verify-badge.weak{background:#fef3c7;color:#92400e}
+.graph{width:100%;height:auto;background:var(--soft);border:1px solid var(--border);border-radius:10px}
+.graph-edge{stroke:var(--border);stroke-width:1}
+.graph-edge.chapter{stroke:var(--muted);stroke-width:1.4;opacity:.55}
+.graph-node{cursor:pointer}
+.graph-node text,.graph-subject text{font-size:12px;fill:var(--fg)}
+.graph-subject text{font-weight:700;font-size:14px}
