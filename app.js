@@ -355,12 +355,15 @@ function renderSubject(subject){
       ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"],["weak","还不熟"],["unverified","待核实"]].map(([v,t]) =>
         `<button class="btn ${tagFilter===v?"on":""}" data-filter="${v}">${t}</button>`).join("")}
     </div>`;
+  let shownTotal = 0;
   for(const [ch, list] of chapters){
     const shown = list.filter(e => matchFilter(e));
+    shownTotal += shown.length;
     if(!shown.length) continue;
     html += `<h2 class="chapter-title" id="chapter-${esc(ch)}" data-chapter="${esc(ch)}">${esc(ch)}</h2>`;
     html += shown.map(entryHtml).join("");
   }
+  if(!shownTotal) html += `<div class="empty">这个筛选下没有条目。</div>`;
   $("#main").innerHTML = html;
   const toc = $("#toc");
   if(toc) toc.innerHTML = `<div class="toc-title">本页目录</div>` + [...chapters.entries()].map(([ch, list]) =>
