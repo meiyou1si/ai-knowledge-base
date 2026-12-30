@@ -63,7 +63,7 @@ const SAMPLE = [
    formula:"T(n)=O(f(n))",pitfalls:"大 O 是上界估计，不等于实际运行时间；空间复杂度需单独评估。",source:"示例数据"},
   {subject:"考研政治",chapter:"第4章 中国近现代史纲要",title:"新民主主义革命的总路线",tag:"plus",
    content:"新民主主义革命总路线：无产阶级领导的，人民大众的，反对帝国主义、封建主义和官僚资本主义的革命。革命对象是帝国主义、封建主义、官僚资本主义；革命动力包括工人阶级、农民阶级、城市小资产阶级和民族资产阶级；领导力量是无产阶级及其政党。",
-   formula:"",pitfalls:"民族资产阶级既有革命性又有妥协性，是革命动力之一，不要与官僚资产阶级混淆。",source:"示例数据（备考模板）",verified:false}
+   formula:"",pitfalls:"民族资产阶级既有革命性又有妥协性，是革命动力之一，不要与官僚资产阶级混淆。",source:"示例数据（备考模板）"}
 
 ];
 
@@ -144,13 +144,13 @@ function loadEntries(){
   try{
     const raw = localStorage.getItem(LS_ENTRIES);
     if(raw){
-      let list = JSON.parse(raw).map(e => ({...e, verified:e.verified === true}));
+      let list = JSON.parse(raw);
       /* 示例版本迁移：旧版内置示例升级为新版，用户自增/修改的条目保留 */
       if(Number(localStorage.getItem(LS_SAMPLE_VERSION) || 1) < SAMPLE_VERSION){
         const kept = list.filter(e => !(String(e.source || "").startsWith("示例数据") && OLD_SAMPLE_TITLES.includes(e.title)));
         const keptTitles = new Set(kept.map(e => e.subject + "/" + e.title));
         const fresh = SAMPLE.filter(e => !keptTitles.has(e.subject + "/" + e.title))
-          .map(e => ({...e, verified:e.verified ?? true, id:uid(), updatedAt:Date.now()}));
+          .map(e => ({...e, id:uid(), updatedAt:Date.now()}));
         list = kept.concat(fresh);
         localStorage.setItem(LS_ENTRIES, JSON.stringify(list));
         localStorage.setItem(LS_SAMPLE_VERSION, String(SAMPLE_VERSION));
@@ -158,7 +158,7 @@ function loadEntries(){
       return list;
     }
   }catch(e){/* 损坏则用示例 */}
-  const seeded = SAMPLE.map(e => ({...e, verified:e.verified ?? true, id:uid(), updatedAt:Date.now()}));
+  const seeded = SAMPLE.map(e => ({...e, id:uid(), updatedAt:Date.now()}));
   localStorage.setItem(LS_ENTRIES, JSON.stringify(seeded));
   localStorage.setItem(LS_SAMPLE_VERSION, String(SAMPLE_VERSION));
   return seeded;
@@ -277,7 +277,6 @@ function renderHome(){
   const map = subjects();
   const stars = entries.filter(e => e.tag === "star").length;
   const weakList = entries.filter(e => e.mastery === "weak");
-  const unverifiedList = entries.filter(e => !e.verified);
   const row = e => `<button class="recent-row" data-related="${e.id}">
       <span>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</span>
       <span class="meta">${esc(e.subject)} / ${esc(e.chapter)}</span>
@@ -295,10 +294,23 @@ function renderHome(){
     html += weakList.length ? weakList.slice(0, 15).map(row).join("")
       : `<div class="empty">没有标记不熟的条目。复习时点条目下方的「标记不熟」，这里会汇总成清单。</div>`;
     if(weakList.length > 15) html += `<div class="stats">只显示前 15 条，其余去各科目页用「还不熟」筛选看。</div>`;
-    html += `<h2 class="home-h2">待核实（${unverifiedList.length}）</h2>`;
-    html += unverifiedList.length ? unverifiedList.slice(0, 15).map(row).join("")
-      : `<div class="empty">全部条目都已核实。</div>`;
-    if(unverifiedList.length > 15) html += `<div class="stats">只显示前 15 条，其余去各科目页用「待核实」筛选看。</div>`;
+    html += `<h2 class="home-h2">各科概览</h2>`;
+    for(const [subject, chapters] of map){
+      const list = [...chapters.values()].flat();
+      const w = list.filter(e => e.mastery === "weak").length;
+      html += `<button class="recent-row" data-open-subject="${esc(subject)}">
+        <span>${esc(subject)}</span>
+        <span class="meta">${list.length} 条 · ${chapters.size} 章${w ? ` · 还不熟 ${w}` : ""}</span>
+      </button>`;
+    }
+    if(quizBank.length){
+      const q = quizBank[0];
+      html += `<h2 class="home-h2">最近题库</h2>
+        <button class="recent-row" data-bank-detail="${q.id}">
+          <span>${esc(q.title)}</span>
+          <span class="meta">${esc(q.spec || "")}</span>
+        </button>`;
+    }
   }
   $("#main").innerHTML = html;
 }
@@ -323,16 +335,16 @@ function entryHtml(e){
   return `<article class="entry" id="entry-${e.id}">
     <h3>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</h3>
     <div class="meta">${esc(e.subject)} / ${esc(e.chapter)}${e.source ? " · 来源：" + esc(e.source) : ""}${/^https?:\/\//.test(e.sourceUrl || "") ? ` · <a href="${esc(e.sourceUrl)}" target="_blank" rel="noopener">打开来源 ↗</a>` : ""}
-      <span class="verify-badge ${e.verified ? "ok" : ""}">${e.verified ? "已核实" : "待核实"}</span>${e.mastery === "weak" ? `<span class="verify-badge weak">还不熟</span>` : e.mastery === "known" ? `<span class="verify-badge ok">已掌握</span>` : ""}</div>
+      ${e.mastery === "weak" ? `<span class="verify-badge weak">还不熟</span>` : e.mastery === "known" ? `<span class="verify-badge ok">已掌握</span>` : ""}</div>
     <p>${esc(e.content)}</p>
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
     ${relatedHtml(e)}
-    <div class="entry-actions"><button data-edit="${e.id}">编辑</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}<button data-mastery="${e.id}" data-level="weak">${e.mastery === "weak" ? "取消不熟" : "标记不熟"}</button><button data-mastery="${e.id}" data-level="known">${e.mastery === "known" ? "取消掌握" : "标记已掌握"}</button></div>
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button>${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}<button data-mastery="${e.id}" data-level="weak">${e.mastery === "weak" ? "取消不熟" : "标记不熟"}</button><button data-mastery="${e.id}" data-level="known">${e.mastery === "known" ? "取消掌握" : "标记已掌握"}</button></div>
     <div class="history-panel" id="history-${e.id}" hidden>
       ${(e.versions || []).map((v, vi) => `
       <div class="history-item">
-        <div class="meta">${new Date(v.at).toLocaleString("zh-CN")} 的版本${v.verified ? " · 当时已核实" : ""}</div>
+        <div class="meta">${new Date(v.at).toLocaleString("zh-CN")} 的版本</div>
         <p>${esc(v.content)}</p>
         ${v.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(v.pitfalls)}</p>` : ""}
         <button class="btn small" data-restore-version="${e.id}" data-version-index="${vi}">恢复此版</button>
@@ -349,7 +361,6 @@ function subjectColor(name){
 function matchFilter(e){
   if(tagFilter === "all") return true;
   if(tagFilter === "weak") return e.mastery === "weak";
-  if(tagFilter === "unverified") return !e.verified;
   return e.tag === tagFilter;
 }
 function renderSubject(subject){
@@ -361,7 +372,7 @@ function renderSubject(subject){
     <h1>${esc(subject)}</h1>
     <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
     <div class="filter-bar">
-      ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"],["weak","还不熟"],["unverified","待核实"]].map(([v,t]) =>
+      ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"],["weak","还不熟"]].map(([v,t]) =>
         `<button class="btn ${tagFilter===v?"on":""}" data-filter="${v}">${t}</button>`).join("")}
     </div>`;
   let shownTotal = 0;
@@ -466,7 +477,7 @@ function renderGraph(){
     <h1>知识图谱</h1>
     <div class="filter-bar">${subjectList.map(sub =>
       `<button class="btn ${sub === graphSubject ? "on" : ""}" data-graph-subject="${esc(sub)}">${esc(sub)}</button>`).join("")}</div>
-    <div class="stats">${esc(graphSubject)} · ${list.length} 条 · ${chapters.size} 章${weak ? ` · 还不熟 ${weak}` : ""}。拖动节点可整理布局，悬停高亮相邻，点条目节点跳转；橙圈=还不熟，绿圈=已掌握，虚线圈=待核实。</div>
+    <div class="stats">${esc(graphSubject)} · ${list.length} 条 · ${chapters.size} 章${weak ? ` · 还不熟 ${weak}` : ""}。拖动节点可整理布局，悬停高亮相邻，点条目节点跳转；橙圈=还不熟，绿圈=已掌握。</div>
     ${list.length ? `<canvas id="graphCanvas" class="graph-canvas"></canvas>` : `<div class="empty">这一科还没有知识点。</div>`}`;
   if(list.length) initGraphCanvas(graphSubject, chapters);
 }
@@ -632,12 +643,10 @@ function initGraphCanvas(subject, chapters){
       ctx.shadowBlur = 0;
       ctx.fillStyle = "rgba(255,255,255,0.92)";
       ctx.beginPath(); ctx.arc(n.x - n.r * 0.28, n.y - n.r * 0.28, n.r * 0.34, 0, Math.PI * 2); ctx.fill();
-      if(n.entry?.mastery === "weak" || n.entry?.mastery === "known" || (n.entry && !n.entry.verified)){
-        ctx.strokeStyle = n.entry.mastery === "weak" ? "#fb923c" : n.entry.mastery === "known" ? "#4ade80" : "rgba(226,232,240,0.75)";
+      if(n.entry?.mastery === "weak" || n.entry?.mastery === "known"){
+        ctx.strokeStyle = n.entry.mastery === "weak" ? "#fb923c" : "#4ade80";
         ctx.lineWidth = 2;
-        ctx.setLineDash(n.entry.verified ? [] : [3, 3]);
         ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 4.5, 0, Math.PI * 2); ctx.stroke();
-        ctx.setLineDash([]);
       }
       const label = n.label.length > 12 ? n.label.slice(0, 12) + "…" : n.label;
       ctx.font = n.hub ? "700 13px system-ui, sans-serif" : "12px system-ui, sans-serif";
@@ -666,7 +675,6 @@ function openEntryForm(entry){
   $("#fPitfalls").value = entry?.pitfalls || "";
   $("#fSource").value = entry?.source || "";
   $("#fSourceUrl").value = entry?.sourceUrl || "";
-  $("#fVerified").checked = entry ? entry.verified === true : true; /* 手动新增默认已核实 */
   $("#entryDelete").hidden = !entry;
   $("#entryPanel").hidden = false;
 }
@@ -700,11 +708,11 @@ function snapshotVersion(old, next){
      (old.formula||"") === (next.formula||"")) return old.versions || [];
   const v = {at:old.updatedAt || Date.now(), content:old.content, pitfalls:old.pitfalls || "",
     formula:old.formula || "", source:old.source || "", sourceUrl:old.sourceUrl || "",
-    verified:old.verified === true};
+    };
   return [v, ...(old.versions || [])].slice(0, 10);
 }
 function upsertEntry(data){
-  const entry = {...data, verified:data.verified === true};
+  const entry = {...data};
   let i = entries.findIndex(e =>
     normalizeTitle(e.subject) === normalizeTitle(entry.subject) && titlesSimilar(e.title, entry.title));
   if(i < 0) i = entries.findIndex(e =>
@@ -746,7 +754,7 @@ function exportMarkdown(){
     for(const [ch, list] of chapters){
       md += `\n### ${ch}\n`;
       for(const e of list){
-        md += `\n#### ${e.tag === "star" ? "★" : "☆"} ${e.title}${e.verified ? "" : "（待核实）"}\n\n${e.content}\n`;
+        md += `\n#### ${e.tag === "star" ? "★" : "☆"} ${e.title}\n\n${e.content}\n`;
         if(e.formula) md += `\n$$${e.formula}$$\n`;
         if(e.pitfalls) md += `\n**【易错点】**${e.pitfalls}\n`;
         if(e.source) md += `\n> 来源：${e.source}${e.sourceUrl ? `（${e.sourceUrl}）` : ""}\n`;
@@ -778,7 +786,7 @@ function normalizeAiEntry(e){
     formula:String(e.formula || ""), pitfalls:String(e.pitfalls || ""), source:String(e.source || "AI 总结"),
     sourceUrl:/^https?:\/\//.test(e.sourceUrl || "") ? String(e.sourceUrl) : "",
     model:settings.model || "", generatedAt:new Date().toISOString(),
-    verified:false}; /* AI 入库默认待核实 */
+    };
 }
 /* 手动导入兜底：兼容 {entries:[…]}、{should_store,answer,entries} 或条目数组 */
 function parseAiEntries(text){
@@ -866,7 +874,7 @@ async function askAi(question){
       pendingAskEntries = list;
       status.textContent = "这是知识性问题，确认后入库：";
       $("#askConfirm").innerHTML =
-        `<div>将入库 ${list.length} 条（标记为「待核实」）：</div>
+        `<div>将入库 ${list.length} 条：</div>
          <ul>${list.map(e => `<li>${esc(e.subject)} / ${esc(e.chapter)} / ${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</li>`).join("")}</ul>
          <div class="row end">
            <button class="btn" data-cancel-store="1">不入库</button>
@@ -881,7 +889,7 @@ async function askAi(question){
     lastStoredFirst = saved[0];
     status.textContent = "";
     $("#askNotice").innerHTML =
-      `<div>已自动入库 ${saved.length} 条：${saved.map(e => `「${esc(e.title)}」`).join("、")}（标记为「待核实」）。</div>
+      `<div>已自动入库 ${saved.length} 条：${saved.map(e => `「${esc(e.title)}」`).join("、")}。</div>
        <div class="row end">
          <button class="btn" data-undo-store="1">撤销本次入库</button>
          <button class="btn primary" data-view-stored="1">查看条目</button>
@@ -938,12 +946,6 @@ document.addEventListener("click", ev => {
   }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
-  const verify = t.closest("[data-verify]");
-  if(verify){
-    const e = entries.find(x => x.id === verify.dataset.verify);
-    if(e){ e.verified = true; saveEntries(); render(); }
-    return;
-  }
   const sampleQ = t.closest("[data-sample-q]");
   if(sampleQ){ $("#askPanel").hidden = false; $("#askInput").value = sampleQ.dataset.sampleQ; $("#askInput").focus(); return; }
   const crumbS = t.closest("[data-crumb-subject]");
@@ -987,7 +989,7 @@ document.addEventListener("click", ev => {
     if(e && v && confirm("恢复到这个历史版本？当前版本会先存入历史，不会丢。")){
       const versions = snapshotVersion(e, v);
       Object.assign(e, {content:v.content, pitfalls:v.pitfalls, formula:v.formula,
-        source:v.source, sourceUrl:v.sourceUrl, verified:false, versions, updatedAt:Date.now()});
+        source:v.source, sourceUrl:v.sourceUrl, versions, updatedAt:Date.now()});
       saveEntries(); render();
     }
     return;
@@ -1069,7 +1071,7 @@ $("#entryForm").addEventListener("submit", e => {
   const data = {subject:$("#fSubject").value.trim(), chapter:$("#fChapter").value.trim(),
     title:$("#fTitle").value.trim(), tag:$("#fTag").value, content:$("#fContent").value.trim(),
     formula:$("#fFormula").value.trim(), pitfalls:$("#fPitfalls").value.trim(), source:$("#fSource").value.trim(),
-    sourceUrl:$("#fSourceUrl").value.trim(), verified:$("#fVerified").checked};
+    sourceUrl:$("#fSourceUrl").value.trim()};
   const id = $("#fId").value;
   let saved;
   if(id){ const i = entries.findIndex(x => x.id === id);
@@ -1102,7 +1104,7 @@ $("#importJsonInput").addEventListener("change", async e => {
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
           tag:item.tag === "plus" ? "plus" : "star", content:item.content,
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "导入",
-          sourceUrl:item.sourceUrl || "", verified:item.verified === true});
+          sourceUrl:item.sourceUrl || ""});
         n++;
       }
     }
@@ -1218,7 +1220,7 @@ async function ghPull(){
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
           tag:item.tag === "plus" ? "plus" : "star", content:item.content,
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "GitHub 同步",
-          sourceUrl:item.sourceUrl || "", verified:item.verified === true});
+          sourceUrl:item.sourceUrl || ""});
         n++;
       }
     }

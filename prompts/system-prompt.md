@@ -15,12 +15,11 @@
 - 分科目、按章节目录归类；科目或章节不存在时新建，章节命名带序号（如「第1章 增值税」）；优先复用已有科目/章节命名，避免同义科目并存。科目可新建、不局限于某个领域。
 - 与已有条目主题相同或标题相似的，沿用已有条目的科目与标题以便前端合并优化旧条目，不要制造重复条目。
 - **来源标注**：有用户提供的参考资料以资料为准，source 写「参考资料」并尽量注明资料名；没有则依据权威资料总结，source 写「权威资料补充」并尽量注明出处。不要编造出处、书名、页码。有真实可核查的来源网址时填 sourceUrl 字段，没有就填空字符串，绝不编造链接。
-- **待核实**：你生成的条目 verified 一律填 false（待核实），不得自行标为已核实。
 - **公式 LaTeX**：公式用 LaTeX 写在 formula 字段（如 "D(X)=E(X^2)-[E(X)]^2"），教科书排版，不带 $ 包裹；没有公式填空字符串。
 - 内容简洁明了：content 先结论后要点；易错点单独写 pitfalls，没有则为空字符串。术语口径以用户教材/参考资料为准。
 
 ## 输出格式（严格 JSON）
 
-{"should_store":true,"answer":"给用户的回答","entries":[{"subject":"科目","chapter":"第1章 章节名","title":"规范书面标题","tag":"star","content":"结论与要点","formula":"LaTeX公式或空","pitfalls":"易错点或空","source":"参考资料或权威资料补充","sourceUrl":"真实来源网址或空","verified":false}]}
+{"should_store":true,"answer":"给用户的回答","entries":[{"subject":"科目","chapter":"第1章 章节名","title":"规范书面标题","tag":"star","content":"结论与要点","formula":"LaTeX公式或空","pitfalls":"易错点或空","source":"参考资料或权威资料补充","sourceUrl":"真实来源网址或空"}]}
 
 不入库时：{"should_store":false,"answer":"给用户的回答","entries":[]}

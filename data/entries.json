@@ -1,6 +1,5 @@
 [
   {
-    "verified": true,
     "subject": "数学",
     "chapter": "第1章 函数",
     "title": "函数的定义",
@@ -11,7 +10,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "数学",
     "chapter": "第1章 函数",
     "title": "单调性判断",
@@ -22,7 +20,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "数学",
     "chapter": "第2章 概率",
     "title": "期望与方差",
@@ -33,7 +30,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "计算机常识",
     "chapter": "第1章 硬件",
     "title": "内存与硬盘的区别",
@@ -44,7 +40,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "计算机常识",
     "chapter": "第2章 网络",
     "title": "HTTP 与 HTTPS",
@@ -55,7 +50,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "会计",
     "chapter": "第1章 会计基础",
     "title": "借贷记账法",
@@ -66,7 +60,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "会计",
     "chapter": "第2章 财务报表",
     "title": "资产负债表与利润表的区别",
@@ -77,7 +70,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "会计",
     "chapter": "第3章 存货",
     "title": "存货发出计价方法",
@@ -88,7 +80,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "考研政治",
     "chapter": "第1章 马克思主义基本原理",
     "title": "矛盾的普遍性与特殊性",
@@ -99,7 +90,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "考研政治",
     "chapter": "第2章 毛泽东思想",
     "title": "实事求是思想路线",
@@ -110,7 +100,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "考研政治",
     "chapter": "第3章 思想道德与法治",
     "title": "社会主义核心价值观",
@@ -121,7 +110,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "会计",
     "chapter": "第4章 租赁",
     "title": "租赁负债与使用权资产的初始计量",
@@ -132,7 +120,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "会计",
     "chapter": "第5章 收入",
     "title": "收入确认五步法",
@@ -143,7 +130,6 @@
     "source": "示例数据（备考模板）"
   },
   {
-    "verified": true,
     "subject": "数学",
     "chapter": "第3章 线性代数",
     "title": "特征值与特征向量",
@@ -154,7 +140,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "数学",
     "chapter": "第2章 概率",
     "title": "协方差与相关系数",
@@ -165,7 +150,6 @@
     "source": "示例数据"
   },
   {
-    "verified": true,
     "subject": "计算机常识",
     "chapter": "第3章 数据结构",
     "title": "时间复杂度与大 O 表示法",
@@ -176,7 +160,6 @@
     "source": "示例数据"
   },
   {
-    "verified": false,
     "subject": "考研政治",
     "chapter": "第4章 中国近现代史纲要",
     "title": "新民主主义革命的总路线",

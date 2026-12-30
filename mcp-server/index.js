@@ -82,10 +82,6 @@ const entryShape = {
   formula: z.string().optional().describe("LaTeX 公式（不带 $ 包裹），没有则省略"),
   pitfalls: z.string().optional().describe("易错点，没有则省略"),
   source: z.string().optional().describe("来源标注：参考资料 / 权威资料补充（尽量注明出处，不编造）"),
-  verified: z
-    .boolean()
-    .optional()
-    .describe("是否已核实。AI 生成条目默认 false（待核实），只有用户核对确认后才传 true"),
 };
 
 const server = new McpServer({ name: "ai-knowledge-base", version: "0.1.0" });
@@ -95,7 +91,7 @@ server.tool(
   [
     "新增一条知识点到 AI 学习知识库。仅当用户的问题是知识性问题（概念、原理、公式、方法、对比辨析、题目考查的知识点）时才调用；办事、闲聊、一次性信息（天气、通知、时间地点）不要入库，只正常回答。与科目体系无关的零散常识、来源不可靠的信息，用户没明确说存时不要入库。",
     "三档入库模式（按用户当前选定，未选定用默认档）：全自动（默认）——自动入库，入库后简洁通知用户存了哪几条并说明可撤销；先问再存——先列拟入库标题征得同意再调用本工具；只存明说——只有用户明确说「存下来/入库」才调用。",
-    "总结规则：分科目按章节、★问过的/☆补充重点、碎片知识系统化补齐框架、口语化提问整理为规范书面语言、标注来源、公式用 LaTeX、verified 默认 false（待核实）。同科目内标题相似会自动合并更新已有条目（保留旧 id 与标题、★不降级、内容改动后回到待核实）。调用前建议先用 list_entries/search_entries 查重。",
+    "总结规则：分科目按章节、★问过的/☆补充重点、碎片知识系统化补齐框架、口语化提问整理为规范书面语言、标注来源、公式用 LaTeX。同科目内标题相似会自动合并更新已有条目（保留旧 id 与标题、★不降级）。调用前建议先用 list_entries/search_entries 查重。",
   ].join("\n"),
   entryShape,
   async (input) => {
@@ -104,7 +100,6 @@ server.tool(
       formula: "",
       pitfalls: "",
       source: "权威资料补充",
-      verified: false,
       ...input,
       updatedAt: Date.now(),
     };
@@ -121,7 +116,6 @@ server.tool(
         title: old.title,
         chapter: old.chapter,
         tag: old.tag === "star" || data.tag === "star" ? "star" : "plus",
-        verified: data.verified ? true : contentChanged ? false : old.verified === true,
       };
       save(entries);
       return reply({ action: "merged", entry: entries[i] });
@@ -135,19 +129,18 @@ server.tool(
 
 server.tool(
   "list_entries",
-  "列出知识库条目（可按科目过滤），用于入库前查重、了解已有体系、以及用户撤销/核对时定位条目。返回含 verified（待核实状态）。",
+  "列出知识库条目（可按科目过滤），用于入库前查重、了解已有体系、以及用户撤销/核对时定位条目。",
   { subject: z.string().optional().describe("只看某个科目") },
   async ({ subject }) => {
     const entries = load().filter((e) => !subject || e.subject === subject);
     return reply({
       total: entries.length,
-      entries: entries.map(({ id, subject, chapter, title, tag, verified }) => ({
+      entries: entries.map(({ id, subject, chapter, title, tag }) => ({
         id,
         subject,
         chapter,
         title,
         tag,
-        verified: verified === true,
       })),
     });
   }
@@ -168,7 +161,7 @@ server.tool(
 
 server.tool(
   "update_entry",
-  "按 id 更新已有条目（优化旧条目：合并重复、修正口径、补易错点；用户核对无误后把 verified 改为 true；全自动模式下用户要求撤销时也可配合处理）。只传要改的字段。AI 改写内容后 verified 应保持或回到 false，除非用户已核对确认。",
+  "按 id 更新已有条目（优化旧条目：合并重复、修正口径、补易错点；全自动模式下用户要求撤销时也可配合处理）。只传要改的字段。",
   {
     id: z.string().describe("条目 id（从 list_entries/search_entries 获取）"),
     subject: z.string().optional(),
@@ -179,7 +172,6 @@ server.tool(
     formula: z.string().optional(),
     pitfalls: z.string().optional(),
     source: z.string().optional(),
-    verified: z.boolean().optional().describe("是否已核实，默认 false（待核实）"),
   },
   async ({ id, ...patch }) => {
     const entries = load();

@@ -1,13 +1,13 @@
 ---
 name: ai-knowledge-base
-description: AI 学习知识库（专为备考学生）：把用户问的知识性问题按规则系统化总结为规范书面条目，自动归类写入知识库（分科目、按章节、★问过的/☆补充重点、来源标注、待核实状态）。当用户提问概念、原理、公式、方法、对比辨析等知识性问题，或要求把知识整理入库、复习知识点时使用；办事、闲聊、一次性信息不要触发入库。
+description: AI 学习知识库（专为备考学生）：把用户问的知识性问题按规则系统化总结为规范书面条目，自动归类写入知识库（分科目、按章节、★问过的/☆补充重点、来源标注）。当用户提问概念、原理、公式、方法、对比辨析等知识性问题，或要求把知识整理入库、复习知识点时使用；办事、闲聊、一次性信息不要触发入库。
 ---
 
 # AI 学习知识库技能
 
 ## 做什么
 
-用户问知识点时，除了正常回答，还要把知识点按规则总结成结构化条目写入知识库，让库越攒越成体系：分科目、按章节、公式 LaTeX 教科书排版、每条标注来源与待核实状态。完整规则见仓库 `rules/RULES.md`，本文件是要点版，两者冲突时以 `rules/RULES.md` 为准。
+用户问知识点时，除了正常回答，还要把知识点按规则总结成结构化条目写入知识库，让库越攒越成体系：分科目、按章节、公式 LaTeX 教科书排版、每条标注来源。完整规则见仓库 `rules/RULES.md`，本文件是要点版，两者冲突时以 `rules/RULES.md` 为准。
 
 ## 安装方法
 
@@ -62,7 +62,6 @@ cp -r skill ~/.muse/skills/ai-knowledge-base
 3. **系统化，不记碎片**：问题过于细节/碎片化时，补齐框架与前后关联，可一次写多条；并回头优化已有相关条目（合并重复、修正口径、补易错点）。
 4. **口语转书面**：提问再口语化，入库条目的标题、结论、易错点都整理为规范书面语言（教材式表述），不保留口语原话，意思不变。即时回答可以口语化好懂，条目必须书面规范。
 5. **来源标注**：有用户参考资料以资料为准，`source` 写「参考资料」；没有则依据权威资料总结，写「权威资料补充」并尽量注明出处；不编造出处。
-6. **待核实**：你写或改写的条目 `verified` 一律 `false`（待核实），不得自行标已核实；用户核对确认后才改 `true`。
 7. **公式 LaTeX**：公式写在 `formula` 字段（如 `D(X)=E(X^2)-[E(X)]^2`），不带 `$` 包裹；内容先结论后要点，易错点单列 `pitfalls`。
 8. **免费优先、密钥安全**：推荐 AI 服务时优先免费额度/免费模型与本地模型；不索要、不记录用户密钥，密钥与令牌不写入条目、不进任何导出文件。
 
@@ -73,7 +72,7 @@ cp -r skill ~/.muse/skills/ai-knowledge-base
 ### 方式一：MCP 工具（已配置本仓库 mcp-server 时）
 
 - `list_entries` / `search_entries`：先查已有条目，查重、找可优化的旧条目。
-- `add_entry`：新增条目（同科目标题相似自动合并）。字段：`subject`、`chapter`、`title`、`tag`、`content`、`formula`、`pitfalls`、`source`、`verified`（默认 `false`）。
+- `add_entry`：新增条目（同科目标题相似自动合并）。字段：`subject`、`chapter`、`title`、`tag`、`content`、`formula`、`pitfalls`、`source`。
 - `update_entry`：按 id 优化已有条目。
 
 ### 方式二：写入脚本（无 MCP 时，推荐）
@@ -92,7 +91,7 @@ node skill/scripts/add-entry.mjs --data /path/to/ai-knowledge-base/data/entries.
 KB_DATA_FILE=/path/to/entries.json node skill/scripts/add-entry.mjs entry.json
 ```
 
-脚本无第三方依赖，Node ≥ 18 直接可跑。数据文件路径优先级：`--data` 参数 > `KB_DATA_FILE` 环境变量 > 仓库 `data/entries.json`。同科目内标题归一化（全半角/大小写/空格标点统一）后相同或高度相似的条目会自动合并更新：保留旧 id 与标题、★ 标记不降级、内容改动后 `verified` 回到待核实。
+脚本无第三方依赖，Node ≥ 18 直接可跑。数据文件路径优先级：`--data` 参数 > `KB_DATA_FILE` 环境变量 > 仓库 `data/entries.json`。同科目内标题归一化（全半角/大小写/空格标点统一）后相同或高度相似的条目会自动合并更新：保留旧 id 与标题、★ 标记不降级。
 
 ### 方式三：直接编辑数据文件（兜底）
 
@@ -112,6 +111,5 @@ KB_DATA_FILE=/path/to/entries.json node skill/scripts/add-entry.mjs entry.json
   "formula": "",
   "pitfalls": "判断关键看「归属期」，不看「收付期」：预收下期租金当期不确认收入。",
   "source": "权威资料补充",
-  "verified": false
 }
 ```

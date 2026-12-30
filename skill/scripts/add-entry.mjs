@@ -81,7 +81,6 @@ function normalizeEntry(e, idx) {
     formula: typeof e.formula === "string" ? e.formula : "",
     pitfalls: typeof e.pitfalls === "string" ? e.pitfalls : "",
     source: typeof e.source === "string" && e.source.trim() ? e.source.trim() : "权威资料补充",
-    verified: e.verified === true,
   };
 }
 
@@ -148,8 +147,6 @@ for (const [idx, rawEntry] of incoming.entries()) {
       chapter: old.chapter,
       // ★ 优先：用户问过的标记不因补充降级
       tag: old.tag === "star" || data.tag === "star" ? "star" : "plus",
-      // 内容实质改动后回到待核实，除非本次输入明确为已核实
-      verified: data.verified ? true : contentChanged ? false : old.verified === true,
       updatedAt: Date.now(),
     };
     results.push({ action: "merged", id: entries[i].id, subject: data.subject, title: entries[i].title });
