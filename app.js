@@ -716,6 +716,7 @@ document.addEventListener("click", ev => {
     if(t.id === "onboardPanel") closeOnboard(); else t.hidden = true;
   }
   if(!t.closest(".search-wrap")) $("#searchResults").hidden = true;
+  if(!t.closest(".combo")){ const cl = $("#quizSubjectList"); if(cl) cl.hidden = true; }
 });
 
 $("#brandLink").addEventListener("click", e => { e.preventDefault(); view = {type:"home"}; render(); });
@@ -1032,10 +1033,17 @@ function renderQuiz(){
     <h1>AI 自动出题（合一版）</h1>
     <div class="stats">以库里条目为依据出题；上传参考资料后以资料为准。资料只在本地解析，只发给你自己配置的 AI 接口。扫描版 PDF 无法解析文字。生成后自动存入题库。</div>
     <div class="quiz-form">
-      <label>科目（可选择已有科目，也可输入新科目）
-        <input id="quizSubject" type="text" list="subjectList" placeholder="如：会计（已有科目可直接选，新科目直接输入）" value="${esc(quizState.subject)}">
+      <div class="quiz-field">
+        <label for="quizSubject">科目（可选择已有科目，也可输入新科目）</label>
+        <div class="combo">
+          <input id="quizSubject" type="text" placeholder="如：会计" value="${esc(quizState.subject)}" autocomplete="off">
+          <button type="button" id="quizSubjectArrow" class="combo-arrow" aria-label="展开或收起科目列表">▾</button>
+          <div id="quizSubjectList" class="combo-list" hidden>
+            ${names.map(n => `<button type="button" class="combo-option" data-subject-option="${esc(n)}">${esc(n)}</button>`).join("")}
+          </div>
+        </div>
         <span class="hint">${subjectCount ? `库里有 ${subjectCount} 条「${esc(quizState.subject)}」条目，将以条目为依据出题` : `「${esc(quizState.subject)}」是新科目，库里暂无条目，请上传参考资料，以资料为准出题`}</span>
-      </label>
+      </div>
       <label>参考资料（可选，PDF / TXT / Markdown）
         <input id="quizFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf">
         ${quizState.fileName ? `<span class="hint">已选：${esc(quizState.fileName)}</span>` : ""}
@@ -1062,8 +1070,23 @@ function renderQuiz(){
       </div>
       ${quizState.output ? `<div class="quiz-output">${mdHtml(quizState.output)}</div>` : ""}
     </div>`;
-  $("#quizSubject").addEventListener("input", e => { quizState.subject = e.target.value; });
+  const comboList = $("#quizSubjectList");
+  const filterOptions = () => {
+    const v = $("#quizSubject").value.trim();
+    document.querySelectorAll("[data-subject-option]").forEach(o =>
+      o.hidden = !!v && !o.dataset.subjectOption.includes(v));
+  };
+  $("#quizSubjectArrow").addEventListener("click", () => {
+    comboList.hidden = !comboList.hidden; /* 点箭头展开，再点一次收起 */
+    if(!comboList.hidden) filterOptions();
+  });
+  $("#quizSubject").addEventListener("input", e => {
+    quizState.subject = e.target.value;
+    comboList.hidden = false; filterOptions();
+  });
   $("#quizSubject").addEventListener("change", e => { quizState.subject = e.target.value.trim(); renderQuiz(); });
+  document.querySelectorAll("[data-subject-option]").forEach(o =>
+    o.addEventListener("click", () => { quizState.subject = o.dataset.subjectOption; renderQuiz(); }));
   $("#quizFile").addEventListener("change", e => {
     quizState.file = e.target.files[0] || null;
     quizState.fileName = quizState.file ? quizState.file.name : "";
