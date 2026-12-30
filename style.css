@@ -142,4 +142,4 @@ label.checkbox input{width:auto;margin:0}
 .toc-entry{display:block;width:100%;text-align:left;padding:3px 6px 3px 18px;color:var(--muted);border-radius:5px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc-chapter:hover,.toc-entry:hover{background:var(--soft)}
-@media (max-width:1180px){.toc{display:none}}
+@media (max-width:1020px){.toc{display:none}}
