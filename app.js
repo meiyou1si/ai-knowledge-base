@@ -129,7 +129,7 @@ let settings = loadSettings();
 let view = {type:"home"};           // {type:"home"} | {type:"subject", subject} | {type:"quiz"} | {type:"bank"} | {type:"bankDetail", id}
 let quizBank = loadQuizBank();
 let quizState = {subject:"", extra:"", file:null, fileName:"", status:"", statusErr:false, output:"", lastSavedId:"",
-  types:[["单选题",10,true],["多选题",5,true],["判断题",5,true],["简答题",2,true],["计算题",2,false],["综合题",1,false],["论述题",1,false],["案例分析题",1,false]]
+  types:[["单选题",10,false],["多选题",5,false],["判断题",5,false],["简答题",2,false],["计算题",2,false],["综合题",1,false],["论述题",1,false],["案例分析题",1,false]]
     .map(([name,count,on]) => ({name,count,on}))};
 let tagFilter = "all";              // all | star | plus
 let expanded = new Set();           // 目录中展开的科目
@@ -1025,7 +1025,7 @@ function quizSpecText(){
 function renderQuiz(){
   const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
   const names = [...subjects().keys()];
-  if(!quizState.subject) quizState.subject = names[0] || "";
+
   const subjectCount = entries.filter(e => e.subject === quizState.subject).length;
   const total = quizState.types.filter(t => t.on).reduce((n,t) => n + (Number(t.count)||0), 0);
   $("#main").innerHTML = `
@@ -1036,13 +1036,13 @@ function renderQuiz(){
       <div class="quiz-field">
         <label for="quizSubject">科目（可选择已有科目，也可输入新科目）</label>
         <div class="combo">
-          <input id="quizSubject" type="text" placeholder="如：会计" value="${esc(quizState.subject)}" autocomplete="off">
+          <input id="quizSubject" type="text" placeholder="点箭头选科目，或输入新科目" value="${esc(quizState.subject)}" autocomplete="off">
           <button type="button" id="quizSubjectArrow" class="combo-arrow" aria-label="展开或收起科目列表">▾</button>
           <div id="quizSubjectList" class="combo-list" hidden>
             ${names.map(n => `<button type="button" class="combo-option" data-subject-option="${esc(n)}">${esc(n)}</button>`).join("")}
           </div>
         </div>
-        <span class="hint">${subjectCount ? `库里有 ${subjectCount} 条「${esc(quizState.subject)}」条目，将以条目为依据出题` : `「${esc(quizState.subject)}」是新科目，库里暂无条目，请上传参考资料，以资料为准出题`}</span>
+        <span class="hint">${!quizState.subject ? "点右边箭头选已有科目，也可以直接打字输入新科目" : subjectCount ? `库里有 ${subjectCount} 条「${esc(quizState.subject)}」条目，将以条目为依据出题` : `「${esc(quizState.subject)}」是新科目，库里暂无条目，请上传参考资料，以资料为准出题`}</span>
       </div>
       <label>参考资料（可选，PDF / TXT / Markdown）
         <input id="quizFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf">

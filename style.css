@@ -215,3 +215,8 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
   padding:4px;max-height:240px;overflow:auto}
 .combo-option{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:6px}
 .combo-option:hover{background:var(--soft)}
+.quiz-types{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;padding:10px 14px}
+.quiz-types-head{grid-column:1/-1}
+.quiz-types .hint{grid-column:1/-1}
+.quiz-type-name{min-width:96px}
+@media (max-width:560px){.quiz-types{grid-template-columns:1fr}}
