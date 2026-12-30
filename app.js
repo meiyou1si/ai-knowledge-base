@@ -117,11 +117,11 @@ answer 字段：给用户看的回答，先给结论、简洁明了；should_sto
 1. 分科目、按章节目录归类；科目或章节不存在时新建，章节带序号，命名简洁（如「中国税收」「第1章 增值税」）。
 2. 用户亲自问的知识点标 "star"（★）；你觉得重要、顺带补充的标 "plus"（☆）。
 3. 碎片化、口语化的问题不要只答碎片、不要保留口语原话：整理为规范书面语言（教材式表述），系统化补齐相关框架与前后关联，可输出多条条目。
-4. 有参考资料以资料为准；没有则依据权威资料总结，并在 source 字段标注来源类型。
+4. 有参考资料以资料为准；没有则依据权威资料总结，并在 source 字段标注来源类型。有真实可核查的来源网址时填 sourceUrl，没有就填空字符串，绝不编造链接。
 5. 公式用 LaTeX 写在 formula 字段（教科书排版），没有公式填空字符串。
 6. 内容简洁明了：先给结论，再给要点；易错点单独写 pitfalls。
 输出格式（严格 JSON）：
-{"should_store":true,"answer":"给用户的回答","entries":[{"subject":"科目","chapter":"章节","title":"标题","tag":"star","content":"结论与要点","formula":"LaTeX公式或空","pitfalls":"易错点或空","source":"来源标注"}]}
+{"should_store":true,"answer":"给用户的回答","entries":[{"subject":"科目","chapter":"章节","title":"标题","tag":"star","content":"结论与要点","formula":"LaTeX公式或空","pitfalls":"易错点或空","source":"来源标注","sourceUrl":"真实来源网址或空"}]}
 不入库时：{"should_store":false,"answer":"给用户的回答","entries":[]}`;
 
 let entries = loadEntries();
@@ -283,13 +283,22 @@ function relatedHtml(e){
 function entryHtml(e){
   return `<article class="entry" id="entry-${e.id}">
     <h3>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</h3>
-    <div class="meta">${esc(e.subject)} / ${esc(e.chapter)}${e.source ? " · 来源：" + esc(e.source) : ""}
+    <div class="meta">${esc(e.subject)} / ${esc(e.chapter)}${e.source ? " · 来源：" + esc(e.source) : ""}${/^https?:\/\//.test(e.sourceUrl || "") ? ` · <a href="${esc(e.sourceUrl)}" target="_blank" rel="noopener">打开来源 ↗</a>` : ""}
       <span class="verify-badge ${e.verified ? "ok" : ""}">${e.verified ? "已核实" : "待核实"}</span></div>
     <p>${esc(e.content)}</p>
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
     ${relatedHtml(e)}
-    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}</div>
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}</div>
+    <div class="history-panel" id="history-${e.id}" hidden>
+      ${(e.versions || []).map((v, vi) => `
+      <div class="history-item">
+        <div class="meta">${new Date(v.at).toLocaleString("zh-CN")} 的版本${v.verified ? " · 当时已核实" : ""}</div>
+        <p>${esc(v.content)}</p>
+        ${v.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(v.pitfalls)}</p>` : ""}
+        <button class="btn small" data-restore-version="${e.id}" data-version-index="${vi}">恢复此版</button>
+      </div>`).join("")}
+    </div>
   </article>`;
 }
 
@@ -406,6 +415,7 @@ function openEntryForm(entry){
   $("#fFormula").value = entry?.formula || "";
   $("#fPitfalls").value = entry?.pitfalls || "";
   $("#fSource").value = entry?.source || "";
+  $("#fSourceUrl").value = entry?.sourceUrl || "";
   $("#fVerified").checked = entry ? entry.verified === true : true; /* 手动新增默认已核实 */
   $("#entryDelete").hidden = !entry;
   $("#entryPanel").hidden = false;
@@ -422,13 +432,39 @@ function titlesSimilar(a, b){
   /* 一方包含另一方且长度差小，视为同一知识点 */
   return shorter >= 4 && Math.abs(x.length - y.length) <= 3 && (x.includes(y) || y.includes(x));
 }
+function snapshotVersion(old, next){
+  /* 内容有变化时把旧版存入版本历史（最多 10 版，最新在前） */
+  if(old.content === next.content && (old.pitfalls||"") === (next.pitfalls||"") &&
+     (old.formula||"") === (next.formula||"")) return old.versions || [];
+  const v = {at:old.updatedAt || Date.now(), content:old.content, pitfalls:old.pitfalls || "",
+    formula:old.formula || "", source:old.source || "", sourceUrl:old.sourceUrl || "",
+    verified:old.verified === true};
+  return [v, ...(old.versions || [])].slice(0, 10);
+}
 function upsertEntry(data){
   const entry = {...data, verified:data.verified === true};
   const i = entries.findIndex(e =>
     normalizeTitle(e.subject) === normalizeTitle(entry.subject) && titlesSimilar(e.title, entry.title));
-  if(i >= 0){ entries[i] = {...entries[i], ...entry, updatedAt:Date.now()}; saveEntries(); return entries[i]; }
+  if(i >= 0){
+    const versions = snapshotVersion(entries[i], entry);
+    entries[i] = {...entries[i], ...entry, versions, updatedAt:Date.now()};
+    saveEntries(); return entries[i];
+  }
   const e = {...entry, id:uid(), updatedAt:Date.now()};
   entries.push(e); saveEntries(); return e;
+}
+function mergeQuizBank(list){
+  let n = 0;
+  for(const q of list || []){
+    if(!q || !q.title || !q.content) continue;
+    const i = quizBank.findIndex(x => x.id === q.id);
+    if(i >= 0) quizBank[i] = {...quizBank[i], ...q};
+    else quizBank.push(q);
+    n++;
+  }
+  quizBank.sort((a,b) => String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  saveQuizBank();
+  return n;
 }
 
 /* ---------- 导入导出 ---------- */
@@ -448,7 +484,7 @@ function exportMarkdown(){
         md += `\n#### ${e.tag === "star" ? "★" : "☆"} ${e.title}${e.verified ? "" : "（待核实）"}\n\n${e.content}\n`;
         if(e.formula) md += `\n$$${e.formula}$$\n`;
         if(e.pitfalls) md += `\n**【易错点】**${e.pitfalls}\n`;
-        if(e.source) md += `\n> 来源：${e.source}\n`;
+        if(e.source) md += `\n> 来源：${e.source}${e.sourceUrl ? `（${e.sourceUrl}）` : ""}\n`;
       }
     }
   }
@@ -475,6 +511,7 @@ function normalizeAiEntry(e){
   return {subject:String(e.subject), chapter:String(e.chapter), title:String(e.title),
     tag:e.tag === "plus" ? "plus" : "star", content:String(e.content),
     formula:String(e.formula || ""), pitfalls:String(e.pitfalls || ""), source:String(e.source || "AI 总结"),
+    sourceUrl:/^https?:\/\//.test(e.sourceUrl || "") ? String(e.sourceUrl) : "",
     model:settings.model || "", generatedAt:new Date().toISOString(),
     verified:false}; /* AI 入库默认待核实 */
 }
@@ -669,6 +706,24 @@ document.addEventListener("click", ev => {
   if(open){ openSubject(open.dataset.openSubject); return; }
   const filter = t.closest("[data-filter]");
   if(filter){ tagFilter = filter.dataset.filter; renderSubject(view.subject); return; }
+  const hist = t.closest("[data-history]");
+  if(hist){
+    const panel = document.getElementById("history-" + hist.dataset.history);
+    if(panel) panel.hidden = !panel.hidden;
+    return;
+  }
+  const restore = t.closest("[data-restore-version]");
+  if(restore){
+    const e = entries.find(x => x.id === restore.dataset.restoreVersion);
+    const v = e?.versions?.[Number(restore.dataset.versionIndex)];
+    if(e && v && confirm("恢复到这个历史版本？当前版本会先存入历史，不会丢。")){
+      const versions = snapshotVersion(e, v);
+      Object.assign(e, {content:v.content, pitfalls:v.pitfalls, formula:v.formula,
+        source:v.source, sourceUrl:v.sourceUrl, verified:false, versions, updatedAt:Date.now()});
+      saveEntries(); render();
+    }
+    return;
+  }
   const edit = t.closest("[data-edit]");
   if(edit){ openEntryForm(entries.find(e => e.id === edit.dataset.edit)); return; }
   const hit = t.closest("[data-hit]");
@@ -746,10 +801,12 @@ $("#entryForm").addEventListener("submit", e => {
   const data = {subject:$("#fSubject").value.trim(), chapter:$("#fChapter").value.trim(),
     title:$("#fTitle").value.trim(), tag:$("#fTag").value, content:$("#fContent").value.trim(),
     formula:$("#fFormula").value.trim(), pitfalls:$("#fPitfalls").value.trim(), source:$("#fSource").value.trim(),
-    verified:$("#fVerified").checked};
+    sourceUrl:$("#fSourceUrl").value.trim(), verified:$("#fVerified").checked};
   const id = $("#fId").value;
   let saved;
-  if(id){ const i = entries.findIndex(x => x.id === id); entries[i] = {...entries[i], ...data, updatedAt:Date.now()}; saveEntries(); saved = entries[i]; }
+  if(id){ const i = entries.findIndex(x => x.id === id);
+    entries[i] = {...entries[i], ...data, versions:snapshotVersion(entries[i], data), updatedAt:Date.now()};
+    saveEntries(); saved = entries[i]; }
   else saved = upsertEntry(data);
   $("#entryPanel").hidden = true;
   openSubject(saved.subject, saved.chapter, saved.id);
@@ -761,13 +818,15 @@ $("#entryDelete").addEventListener("click", () => {
 });
 $("#exportJsonBtn").addEventListener("click", () => {
   localStorage.setItem("akb_last_export", String(Date.now()));
-  download("knowledge-base.json", JSON.stringify(entries, null, 2), "application/json");
+  download("knowledge-base.json", JSON.stringify(
+    {version:2, exportedAt:new Date().toISOString(), entries, quizBank}, null, 2), "application/json");
 });
 $("#exportMdBtn").addEventListener("click", exportMarkdown);
 $("#importJsonInput").addEventListener("change", async e => {
   const file = e.target.files[0]; if(!file) return;
   try{
-    const list = JSON.parse(await file.text());
+    const parsed = JSON.parse(await file.text());
+    const list = Array.isArray(parsed) ? parsed : parsed.entries;
     if(!Array.isArray(list)) throw new Error("文件不是条目数组");
     let n = 0;
     for(const item of list){
@@ -775,11 +834,12 @@ $("#importJsonInput").addEventListener("change", async e => {
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
           tag:item.tag === "plus" ? "plus" : "star", content:item.content,
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "导入",
-          verified:item.verified === true});
+          sourceUrl:item.sourceUrl || "", verified:item.verified === true});
         n++;
       }
     }
-    alert(`导入完成，共 ${n} 条（同科目同标题已合并更新）。`);
+    const qn = Array.isArray(parsed) ? 0 : mergeQuizBank(parsed.quizBank);
+    alert(`导入完成，共 ${n} 条知识点${qn ? `、${qn} 套题库` : ""}（同科目同标题已合并更新）。`);
     view = {type:"home"}; render();
   }catch(err){ alert("导入失败：" + err.message); }
   e.target.value = "";
@@ -836,15 +896,15 @@ $("#settingsSave").addEventListener("click", () => {
   $("#askStatus").className = "ask-status"; $("#askStatus").textContent = "设置已保存，可以提问了。";
 });
 
-/* GitHub 同步（可选）：令牌只存 localStorage，推送内容只含 entries */
+/* GitHub 同步（可选）：令牌只存 localStorage；条目与题库分两个文件同步，条目文件保持数组格式兼容 MCP */
 function ghConfig(){
   collectSettings();
   const {repo, branch, path, token} = settings.github;
   if(!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error("仓库格式应为 owner/repo，如 yourname/knowledge-base");
   if(!token) throw new Error("请先填 GitHub 令牌（建议细粒度令牌，只授权该仓库 Contents 读写）");
-  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-  return {repo, branch, path, token,
-    url:`https://api.github.com/repos/${repo}/contents/${encodedPath}`};
+  const quizPath = path.replace(/\.json$/i, "") + "-quiz.json";
+  const urlFor = fp => `https://api.github.com/repos/${repo}/contents/${fp.split("/").map(encodeURIComponent).join("/")}`;
+  return {repo, branch, path, quizPath, token, url:urlFor(path), quizUrl:urlFor(quizPath)};
 }
 function ghHeaders(token){
   return {Authorization:"Bearer " + token, Accept:"application/vnd.github+json"};
@@ -887,12 +947,18 @@ async function ghPull(){
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
           tag:item.tag === "plus" ? "plus" : "star", content:item.content,
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "GitHub 同步",
-          verified:item.verified === true});
+          sourceUrl:item.sourceUrl || "", verified:item.verified === true});
         n++;
       }
     }
+    let qn = 0;
+    const qResp = await fetch(`${cfg.quizUrl}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
+    if(qResp.ok){
+      const qParsed = JSON.parse(base64ToUtf8((await qResp.json()).content || ""));
+      qn = mergeQuizBank(Array.isArray(qParsed) ? qParsed : qParsed.quizBank);
+    } else if(qResp.status !== 404) throw new Error("题库文件拉取失败：" + ghError(qResp.status));
     render();
-    status.textContent = `拉取完成，合并 ${n} 条（同科目相似标题已合并更新）。`;
+    status.textContent = `拉取完成，合并 ${n} 条知识点${qn ? `、${qn} 套题库` : ""}（同科目相似标题已合并更新）。`;
   }catch(err){
     status.className = "ask-status err";
     status.textContent = "拉取失败：" + err.message;
@@ -920,7 +986,22 @@ async function ghPush(){
       })
     });
     if(!resp.ok) throw new Error(ghError(resp.status));
-    status.textContent = `推送完成，共 ${entries.length} 条已写入 ${cfg.repo} 的 ${cfg.path}（不含设置与令牌）。`;
+    let qSha;
+    const qHead = await fetch(`${cfg.quizUrl}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
+    if(qHead.ok) qSha = (await qHead.json()).sha;
+    else if(qHead.status !== 404) throw new Error("题库文件推送失败：" + ghError(qHead.status));
+    const qResp = await fetch(cfg.quizUrl, {
+      method:"PUT",
+      headers:{...ghHeaders(cfg.token), "Content-Type":"application/json"},
+      body:JSON.stringify({
+        message:"Update quiz bank",
+        content:utf8ToBase64(JSON.stringify(quizBank, null, 2)),
+        branch:cfg.branch,
+        ...(qSha ? {sha:qSha} : {})
+      })
+    });
+    if(!qResp.ok) throw new Error("题库文件推送失败：" + ghError(qResp.status));
+    status.textContent = `推送完成，${entries.length} 条知识点写入 ${cfg.path}，${quizBank.length} 套题库写入 ${cfg.quizPath}（不含设置与令牌）。`;
   }catch(err){
     status.className = "ask-status err";
     status.textContent = "推送失败：" + err.message;
