@@ -235,3 +235,10 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
 .graph-node text,.graph-subject text{font-size:12px;fill:var(--fg)}
 .graph-subject text{font-weight:700;font-size:14px}
 .graph-canvas{width:100%;display:block;border-radius:14px;border:1px solid var(--border);box-shadow:0 10px 34px rgba(10,13,29,.28);touch-action:none;cursor:grab}
+.dir-top{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:7px 8px;border-radius:6px;font-size:16px;font-weight:700}
+.dir-top:hover{background:var(--soft)}
+.dir-top.current{color:var(--accent)}
+.dir-top .count{margin-left:auto;color:var(--muted);font-size:12px;font-weight:400}
+.dir-section{margin:14px 0 4px;padding:10px 8px 2px;border-top:1px solid var(--border);font-size:16px;font-weight:700}
+.dir-subject-item{margin-left:14px;width:calc(100% - 14px);font-size:14px;font-weight:500;padding:5px 8px}
+.dir-subject .dir-chapters{margin-left:38px}

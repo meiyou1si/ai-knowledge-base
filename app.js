@@ -249,15 +249,16 @@ function render(){
 
 function renderDir(){
   const map = subjects();
-  let html = `<button class="dir-subject-row" data-home="1">首页总览<span class="count">${entries.length} 条</span></button>
-    <button class="dir-subject-row ${view.type==="quiz"?"current":""}" data-open-quiz="1">AI 出题</button>
-    <button class="dir-subject-row ${view.type==="bank"||view.type==="bankDetail"?"current":""}" data-open-bank="1">题库<span class="count">${quizBank.length} 套</span></button>
-    <button class="dir-subject-row ${view.type==="graph"?"current":""}" data-open-graph="1">知识图谱</button>`;
+  let html = `<button class="dir-top ${view.type==="home"?"current":""}" data-home="1">首页总览<span class="count">${entries.length} 条</span></button>
+    <button class="dir-top ${view.type==="quiz"?"current":""}" data-open-quiz="1">AI 出题</button>
+    <button class="dir-top ${view.type==="bank"||view.type==="bankDetail"?"current":""}" data-open-bank="1">题库<span class="count">${quizBank.length} 套</span></button>
+    <button class="dir-top ${view.type==="graph"?"current":""}" data-open-graph="1">知识图谱</button>
+    <div class="dir-section">科目目录</div>`;
   for(const [subject, chapters] of map){
     const total = [...chapters.values()].reduce((n, a) => n + a.length, 0);
     const open = expanded.has(subject);
     html += `<div class="dir-subject">
-      <button class="dir-subject-row" data-toggle="${esc(subject)}">
+      <button class="dir-subject-row dir-subject-item" data-toggle="${esc(subject)}">
         <span>${open ? "▾" : "▸"}</span><span>${esc(subject)}</span><span class="count">${total} 条</span>
       </button>`;
     if(open){
