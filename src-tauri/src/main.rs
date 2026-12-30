@@ -166,6 +166,38 @@ fn start_server() -> u16 {
                         _ => respond(req, 400, "application/json", "{\"ok\":false}".into()),
                     }
                 }
+                ("Options", "/api/capture") => {
+                    let h1 = tiny_http::Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]).unwrap();
+                    let h2 = tiny_http::Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Content-Type"[..]).unwrap();
+                    let _ = req.respond(tiny_http::Response::from_string("").with_status_code(204).with_header(h1).with_header(h2));
+                }
+                ("Post", "/api/capture") => {
+                    let mut body = String::new();
+                    let _ = req.as_reader().take(2_000_000).read_to_string(&mut body);
+                    let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
+                    let question = v["question"].as_str().unwrap_or("").trim().to_string();
+                    let answer = v["answer"].as_str().unwrap_or("").trim().to_string();
+                    if answer.is_empty() {
+                        respond(req, 400, "application/json", "{\"ok\":false,\"error\":\"内容为空\"}".into());
+                    } else {
+                        let title: String = if question.is_empty() { answer.chars().take(40).collect() }
+                            else { question.chars().take(60).collect() };
+                        let mut entries = load_array(&entries_file());
+                        entries.push(json!({
+                            "id": uid(), "subject": "待整理", "chapter": "网页捕获",
+                            "title": title, "tag": "star", "content": answer,
+                            "formula": "", "pitfalls": "",
+                            "source": v["source"].as_str().unwrap_or("浏览器插件捕获"),
+                            "sourceUrl": v["url"].as_str().unwrap_or(""),
+                            "updatedAt": now_ms()
+                        }));
+                        save_array(&entries_file(), &entries);
+                        let h1 = tiny_http::Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]).unwrap();
+                        let _ = req.respond(tiny_http::Response::from_string("{\"ok\":true}")
+                            .with_header(tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"application/json"[..]).unwrap())
+                            .with_header(h1));
+                    }
+                }
                 ("Post", "/api/connect-codex") =>
                     respond(req, 200, "text/plain; charset=utf-8", connect_codex()),
                 ("Post", "/api/connect-claude") =>
