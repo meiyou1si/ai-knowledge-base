@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 知识点总结库</title>
+<link rel="stylesheet" href="style.css">
+<!-- KaTeX：公式教科书排版。CDN 不可用时自动降级为纯文本公式，不乱码。 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <button id="drawerBtn" class="icon-btn only-mobile" aria-label="打开目录">☰</button>
+  <a class="brand" href="#" id="brandLink">AI 知识点总结库</a>
+  <div class="search-wrap">
+    <input id="searchInput" type="text" placeholder="跨科搜索，如：押金、协方差" autocomplete="off">
+    <div id="searchResults" class="search-results" hidden></div>
+  </div>
+  <button id="askBtn" class="btn primary">向 AI 提问</button>
+  <button id="themeBtn" class="icon-btn" aria-label="切换深浅色">◐</button>
+  <button id="settingsBtn" class="icon-btn" aria-label="设置">⚙</button>
+</header>
+
+<div class="layout">
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-head">科目目录 <button id="drawerClose" class="icon-btn only-mobile" aria-label="关闭目录">✕</button></div>
+    <nav id="dirNav"></nav>
+    <div class="sidebar-foot">
+      <button id="addEntryBtn" class="btn block">＋ 新增条目</button>
+      <div class="row">
+        <button id="exportJsonBtn" class="btn small">导出 JSON</button>
+        <label class="btn small file-label">导入 JSON<input id="importJsonInput" type="file" accept=".json,application/json" hidden></label>
+        <button id="exportMdBtn" class="btn small">导出 Markdown</button>
+      </div>
+      <button id="manualImportLink" class="small-link">手动导入（兜底）</button>
+    </div>
+  </aside>
+  <div id="drawerMask" class="drawer-mask" hidden></div>
+  <main id="main" class="main"></main>
+</div>
+
+<!-- 提问面板 -->
+<div id="askPanel" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>向 AI 提问</h2><button class="icon-btn" data-close="askPanel">✕</button></div>
+    <p class="hint">知识性问题会被系统化总结成条目归类入库；办事、闲聊、一次性信息只回答、不入库。入库方式（全自动 / 先问再存 / 只存明说）可在设置里改。密钥只保存在你自己的浏览器里。</p>
+    <textarea id="askInput" rows="4" placeholder="例如：什么是租赁负债？它和使用权资产有什么区别？"></textarea>
+    <div id="askStatus" class="ask-status"></div>
+    <div id="askAnswer" class="ask-answer" hidden></div>
+    <div id="askConfirm" class="ask-confirm" hidden></div>
+    <div id="askNotice" class="ask-notice" hidden></div>
+    <div class="row end">
+      <button id="askSettingsLink" class="btn">AI 设置</button>
+      <button id="askSubmit" class="btn primary">提问</button>
+    </div>
+  </div>
+</div>
+
+<!-- 设置面板 -->
+<div id="settingsPanel" class="modal" hidden>
+  <div class="modal-card wide">
+    <div class="modal-head"><h2>AI 设置（自带密钥 BYOK）</h2><button class="icon-btn" data-close="settingsPanel">✕</button></div>
+    <label>服务商预设
+      <select id="providerPreset">
+        <option value="zhipu">智谱 GLM（免费模型，推荐）</option>
+        <option value="siliconflow">硅基流动 SiliconFlow（免费模型）</option>
+        <option value="deepseek">DeepSeek（低价，国内可用）</option>
+        <option value="qwen">通义千问（新用户免费额度）</option>
+        <option value="ollama">Ollama 本地（免费，需本机运行）</option>
+        <option value="gemini">Gemini（免费额度，大陆地区可能受限）</option>
+        <option value="openai">OpenAI</option>
+        <option value="custom">自定义（OpenAI 兼容接口）</option>
+      </select>
+    </label>
+    <div id="providerGuide" class="provider-guide"></div>
+    <label>API 地址<input id="apiBase" type="text" placeholder="https://open.bigmodel.cn/api/paas/v4"></label>
+    <label>API 密钥<input id="apiKey" type="password" placeholder="粘贴申请到的密钥（只存本地浏览器，不上传）"></label>
+    <label>模型<input id="apiModel" type="text" placeholder="glm-4-flash"></label>
+    <label>入库模式
+      <select id="storeMode">
+        <option value="auto">全自动：知识性问题自动入库（可撤销）</option>
+        <option value="ask">先问再存：入库前先确认</option>
+        <option value="explicit">只存明说：问题里写「存 / 记一下 / 入库」才入库</option>
+      </select>
+    </label>
+    <div class="settings-section">
+      <h3>GitHub 同步（可选）</h3>
+      <p class="hint">把条目存到你自己的 GitHub 仓库文件里，换设备时拉取合并。导出的 JSON / Markdown 只含条目，不含设置和令牌。</p>
+      <label>仓库（owner/repo）<input id="ghRepo" type="text" placeholder="如：yourname/knowledge-base"></label>
+      <label>分支<input id="ghBranch" type="text" placeholder="main"></label>
+      <label>文件路径<input id="ghPath" type="text" placeholder="data/entries.json"></label>
+      <label>令牌（Token）<input id="ghToken" type="password" placeholder="github_pat_…（只存本机浏览器）"></label>
+      <p class="warning">警告：令牌只存本机浏览器（localStorage），不进导出文件；勿在公共电脑上保存。建议用细粒度令牌（Fine-grained token），只授权这一个仓库的 Contents 读写权限。</p>
+      <div class="row">
+        <button id="ghPullBtn" class="btn">从 GitHub 拉取</button>
+        <button id="ghPushBtn" class="btn">推送到 GitHub</button>
+      </div>
+      <div id="ghStatus" class="ask-status"></div>
+    </div>
+    <div class="row end"><button id="settingsSave" class="btn primary">保存设置</button></div>
+  </div>
+</div>
+
+<!-- 条目编辑 -->
+<div id="entryPanel" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="entryPanelTitle">新增条目</h2><button class="icon-btn" data-close="entryPanel">✕</button></div>
+    <form id="entryForm">
+      <input type="hidden" id="fId">
+      <label>科目<input id="fSubject" required list="subjectList" placeholder="如：中国税收（可新建）"><datalist id="subjectList"></datalist></label>
+      <label>章节<input id="fChapter" required placeholder="如：第1章 增值税（可新建）"></label>
+      <label>标题<input id="fTitle" required placeholder="知识点标题"></label>
+      <label>标记
+        <select id="fTag"><option value="star">★ 我问过的</option><option value="plus">☆ AI 补充重点</option></select>
+      </label>
+      <label>结论 / 内容<textarea id="fContent" rows="4" required></textarea></label>
+      <label>公式（LaTeX，可空）<input id="fFormula" placeholder="如：D(X)=E(X^2)-[E(X)]^2"></label>
+      <label>易错点（可空）<textarea id="fPitfalls" rows="2"></textarea></label>
+      <label>来源<input id="fSource" placeholder="如：参考资料 / 权威资料补充"></label>
+      <label class="checkbox"><input id="fVerified" type="checkbox"> 已核实（取消勾选则标记为「待核实」）</label>
+      <div class="row end">
+        <button type="button" id="entryDelete" class="btn danger" hidden>删除</button>
+        <button type="submit" class="btn primary">保存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 首次使用引导 -->
+<div id="onboardPanel" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>三步开始使用</h2><button class="icon-btn" id="onboardClose" aria-label="关闭引导">✕</button></div>
+    <ol class="onboard-steps">
+      <li><strong>选免费 API</strong>：推荐智谱 GLM 免费模型（glm-4-flash），国内可用、不花钱；设置里也有硅基流动、通义千问等免费/低价选项。</li>
+      <li><strong>去申请密钥</strong>：按设置页里对应服务商的引导，注册账号、在控制台创建 API 密钥并复制。</li>
+      <li><strong>填入设置并提问</strong>：把密钥粘贴到设置里保存，然后点「向 AI 提问」，知识性问题会自动总结成条目入库。</li>
+    </ol>
+    <p class="hint">密钥只保存在你自己的浏览器里，不会上传到本站。</p>
+    <div class="row end">
+      <button id="onboardBrowse" class="btn">先逛逛示例</button>
+      <button id="onboardSettings" class="btn primary">去设置</button>
+    </div>
+  </div>
+</div>
+
+<!-- 手动导入（兜底） -->
+<div id="manualImportPanel" class="modal" hidden>
+  <div class="modal-card">
+    <div class="modal-head"><h2>手动导入（兜底）</h2><button class="icon-btn" data-close="manualImportPanel">✕</button></div>
+    <p class="hint">正常情况请用「向 AI 提问」。这里是兜底入口：把其他 AI 返回的 JSON 文本粘贴进来解析入库，支持 <code>{"entries":[…]}</code> 或条目数组两种格式。</p>
+    <textarea id="manualImportInput" rows="8" placeholder='{"entries":[{"subject":"科目","chapter":"章节","title":"标题","content":"内容"}]}'></textarea>
+    <div id="manualImportStatus" class="ask-status"></div>
+    <div class="row end"><button id="manualImportSubmit" class="btn primary">解析入库</button></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{
+    "bin": {
+        "ai-knowledge-base-mcp": "index.js"
+    },
+    "dependencies": {
+        "@modelcontextprotocol/sdk": "^1.0.0",
+        "zod": "^3.23.0"
+    },
+    "description": "MCP server for AI 学习知识库：让支持 MCP 的 AI 客户端按规则把知识点总结入库（专为备考学生）",
+    "engines": {
+        "node": ">=18"
+    },
+    "license": "MIT",
+    "main": "index.js",
+    "name": "ai-knowledge-base-mcp-server",
+    "scripts": {
+        "start": "node index.js"
+    },
+    "type": "module",
+    "version": "0.1.0"
+}

@@ -1,0 +1,15 @@
+{
+    "description": "AI 学习知识库（专为备考学生）：问 AI 知识点，AI 按规则自行系统化总结入库（分科目、按章节、公式教科书排版）",
+    "engines": {
+        "node": ">=18"
+    },
+    "license": "MIT",
+    "name": "ai-knowledge-base",
+    "private": true,
+    "scripts": {
+        "add-entry": "node skill/scripts/add-entry.mjs",
+        "mcp": "node mcp-server/index.js",
+        "start": "python3 -m http.server 8000"
+    },
+    "version": "0.1.0"
+}

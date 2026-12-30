@@ -1,0 +1,794 @@
+"use strict";
+/* AI 知识点总结库 — 纯静态前端，数据存 localStorage。
+   关联 AI 方式一：内置提问（OpenAI 兼容接口，自带密钥）。
+   规则见 rules/RULES.md 与 prompts/system-prompt.md。 */
+
+const LS_ENTRIES = "akb_entries_v1";
+const LS_SETTINGS = "akb_settings_v1";
+const LS_THEME = "akb_theme";
+const LS_ONBOARDED = "akb_onboarded";
+
+const SAMPLE = [
+  {subject:"数学",chapter:"第1章 函数",title:"函数的定义",tag:"star",
+   content:"函数是两个非空数集之间的一种对应关系：对于定义域内每一个 x，按照对应法则 f，都有唯一确定的 y 与之对应。记作 y=f(x)。三要素：定义域、值域、对应法则。",
+   formula:"y=f(x),\\quad x\\in A",pitfalls:"一个 x 只能对应一个 y；一个 y 可以对应多个 x。",source:"示例数据"},
+  {subject:"数学",chapter:"第1章 函数",title:"单调性判断",tag:"plus",
+   content:"在区间 I 上任取 x1<x2，若 f(x1)<f(x2) 则单调递增；若 f(x1)>f(x2) 则单调递减。也可以用导数符号判断：f'(x)>0 递增，f'(x)<0 递减。",
+   formula:"x_1<x_2,\\ f(x_1)<f(x_2)\\Rightarrow f\\text{ 在 }I\\text{ 上递增}",pitfalls:"单调性是区间上的性质，不能只看某一点。",source:"示例数据"},
+  {subject:"数学",chapter:"第2章 概率",title:"期望与方差",tag:"plus",
+   content:"期望 E(X) 是随机变量取值的加权平均；方差 D(X) 刻画取值偏离期望的程度。常用公式 D(X)=E(X²)−[E(X)]²。",
+   formula:"D(X)=E(X^2)-[E(X)]^2",pitfalls:"D(aX+b)=a²D(X)，常数 b 不影响方差。",source:"示例数据"},
+  {subject:"计算机常识",chapter:"第1章 硬件",title:"内存与硬盘的区别",tag:"star",
+   content:"内存像书桌：速度快、容量小、断电清空，存放正在处理的数据；硬盘像书柜：容量大、长期保存、速度慢。处理文件时先从硬盘读入内存，加工后再存回硬盘。",
+   formula:"",pitfalls:"内存不够会卡顿，硬盘不够是存不下，两者不能互相替代。",source:"示例数据"},
+  {subject:"计算机常识",chapter:"第2章 网络",title:"HTTP 与 HTTPS",tag:"plus",
+   content:"HTTP 是明文传输的网页协议；HTTPS 在 HTTP 外层加了 TLS 加密，数据传输中被窃听也看不懂，浏览器地址栏会显示小锁标志。",
+   formula:"",pitfalls:"HTTPS 只保证传输加密，不代表网站本身可信。",source:"示例数据"},
+  {subject:"会计",chapter:"第1章 会计基础",title:"借贷记账法",tag:"star",
+   content:"借贷记账法以「借」「贷」作为记账符号：资产、费用类账户借方记增加、贷方记减少；负债、所有者权益、收入类账户贷方记增加、借方记减少。基本规则是「有借必有贷，借贷必相等」，每笔分录借方金额合计等于贷方金额合计。",
+   formula:"\\text{资产}=\\text{负债}+\\text{所有者权益}",pitfalls:"「借」「贷」只是记账符号，不表示借入或贷出；判断增减先看账户类别。",source:"示例数据（备考模板）"},
+  {subject:"会计",chapter:"第2章 财务报表",title:"资产负债表与利润表的区别",tag:"plus",
+   content:"资产负债表反映企业在某一时点的财务状况（资产、负债、所有者权益），是静态报表；利润表反映企业在一定会计期间的经营成果（收入、费用、利润），是动态报表。两者的勾稽关系：利润表得出的净利润经利润分配后进入资产负债表的留存收益。",
+   formula:"",pitfalls:"资产负债表是时点数、利润表是时期数，编制时不要混用期间口径。",source:"示例数据（备考模板）"},
+  {subject:"会计",chapter:"第3章 存货",title:"存货发出计价方法",tag:"plus",
+   content:"发出存货的计价方法主要有先进先出法、月末一次加权平均法、移动加权平均法和个别计价法。物价上涨时，先进先出法下发出存货成本较低、当期利润较高；加权平均法下成本较均衡。计价方法一经选定不得随意变更。",
+   formula:"\\text{加权平均单价}=\\frac{\\text{期初存货成本}+\\text{本期购入成本}}{\\text{期初数量}+\\text{本期购入数量}}",pitfalls:"后进先出法在我国会计准则下不允许使用。",source:"示例数据（备考模板）"},
+  {subject:"考研政治",chapter:"第1章 马克思主义基本原理",title:"矛盾的普遍性与特殊性",tag:"star",
+   content:"矛盾的普遍性指矛盾存在于一切事物中、贯穿事物发展过程的始终；特殊性指不同事物的矛盾各有其特点。普遍性与特殊性相互联结：普遍性寓于特殊性之中，特殊性包含普遍性。方法论要求坚持具体问题具体分析，把马克思主义基本原理同中国具体实际相结合。",
+   formula:"",pitfalls:"主要矛盾与矛盾的主要方面不要混淆：前者决定事物的发展方向，后者决定事物的性质。",source:"示例数据（备考模板）"},
+  {subject:"考研政治",chapter:"第2章 毛泽东思想",title:"实事求是思想路线",tag:"plus",
+   content:"实事求是是毛泽东思想的活的灵魂之一，也是党的思想路线的核心：一切从实际出发，理论联系实际，在实践中检验真理和发展真理。它要求把马克思列宁主义普遍原理同中国革命和建设的具体实践相结合，反对主观主义、教条主义和经验主义。",
+   formula:"",pitfalls:"实事求是与解放思想、与时俱进、求真务实是统一的整体，不要割裂理解。",source:"示例数据（备考模板）"},
+  {subject:"考研政治",chapter:"第3章 思想道德与法治",title:"社会主义核心价值观",tag:"plus",
+   content:"社会主义核心价值观分三个层面：国家层面倡导富强、民主、文明、和谐；社会层面倡导自由、平等、公正、法治；公民个人层面倡导爱国、敬业、诚信、友善。三个层面相互联系、相互贯通，是社会主义核心价值体系的高度凝练和集中表达。",
+   formula:"",pitfalls:"注意区分三个层面的对应词，考试常以错位搭配的方式设陷阱。",source:"示例数据（备考模板）"}
+];
+
+const PROVIDERS = {
+  zhipu:{base:"https://open.bigmodel.cn/api/paas/v4",model:"glm-4-flash",
+    guide:`<strong>智谱 GLM（免费，推荐）</strong>：glm-4-flash 模型免费使用。
+      <ol><li>打开 <a href="https://open.bigmodel.cn/" target="_blank" rel="noopener">open.bigmodel.cn</a>，用手机号注册并登录；</li>
+      <li>进入控制台，找到「API Keys」，点击创建并复制密钥；</li>
+      <li>把密钥粘贴到下方「API 密钥」，保存即可提问。</li></ol>`},
+  siliconflow:{base:"https://api.siliconflow.cn/v1",model:"Qwen/Qwen2.5-7B-Instruct",
+    guide:`<strong>硅基流动 SiliconFlow（免费模型）</strong>：平台提供多个免费模型，模型名以平台免费模型列表为准，下方填的是示例 Qwen/Qwen2.5-7B-Instruct，若不可用请换成列表里的免费模型名。
+      <ol><li>打开 <a href="https://siliconflow.cn/" target="_blank" rel="noopener">siliconflow.cn</a> 注册并登录；</li>
+      <li>在控制台「API 密钥」里新建密钥并复制；</li>
+      <li>粘贴到下方「API 密钥」，并确认「模型」是平台当前免费列表中的模型名。</li></ol>`},
+  deepseek:{base:"https://api.deepseek.com/v1",model:"deepseek-chat",
+    guide:`<strong>DeepSeek（低价）</strong>：按量计费，价格很低，充少量金额可用很久。
+      <ol><li>打开 <a href="https://platform.deepseek.com/" target="_blank" rel="noopener">platform.deepseek.com</a> 注册并登录，按需充值；</li>
+      <li>在「API keys」页面创建密钥并复制（只显示一次，请妥善保存）；</li>
+      <li>粘贴到下方「API 密钥」保存。</li></ol>`},
+  qwen:{base:"https://dashscope.aliyuncs.com/compatible-mode/v1",model:"qwen-turbo",
+    guide:`<strong>通义千问（新用户免费额度）</strong>：阿里云百炼平台，新用户有免费额度。
+      <ol><li>打开 <a href="https://bailian.console.aliyun.com/" target="_blank" rel="noopener">bailian.console.aliyun.com</a>，用阿里云账号登录并开通百炼；</li>
+      <li>在「API-KEY 管理」中创建密钥并复制；</li>
+      <li>粘贴到下方「API 密钥」保存。</li></ol>`},
+  ollama:{base:"http://localhost:11434/v1",model:"qwen2.5:7b",
+    guide:`<strong>Ollama 本地（完全免费）</strong>：模型跑在自己电脑上，不需要密钥。
+      <ol><li>打开 <a href="https://ollama.com/" target="_blank" rel="noopener">ollama.com</a> 下载安装 Ollama；</li>
+      <li>在终端运行 <code>ollama pull qwen2.5:7b</code> 下载模型并保持 Ollama 运行；</li>
+      <li>下方「API 密钥」留空保存即可。注意：部署在 https 网站时浏览器可能拦截访问本机地址，本机直接打开页面最稳。</li></ol>`},
+  gemini:{base:"https://generativelanguage.googleapis.com/v1beta/openai",model:"gemini-2.0-flash",
+    guide:`<strong>Gemini（免费额度，大陆地区可能受限）</strong>：
+      <ol><li>打开 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>，用 Google 账号登录；</li>
+      <li>点击「Create API key」创建并复制密钥；</li>
+      <li>粘贴到下方「API 密钥」保存。大陆地区访问可能受限，连不上时请改用智谱等国内免费选项。</li></ol>`},
+  openai:{base:"https://api.openai.com/v1",model:"gpt-4o-mini",
+    guide:`<strong>OpenAI</strong>：按量计费，需绑定支付方式充值；大陆地区访问可能受限。
+      <ol><li>打开 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a> 注册并登录；</li>
+      <li>创建新的 API key 并复制（只显示一次）；</li>
+      <li>粘贴到下方「API 密钥」保存。</li></ol>`},
+  custom:{base:"",model:"",
+    guide:`<strong>自定义</strong>：填任意 OpenAI 兼容接口的地址（通常以 <code>/v1</code> 结尾）、密钥和模型名，保存即可。`}
+};
+const DEFAULT_PROVIDER = "zhipu";
+
+const FALLBACK_SYSTEM_PROMPT = `你是一个知识点总结助手。用户向你提问，你先判断这个问题是否值得入库，再只输出 JSON，不要输出其他文字。
+入库识别（should_store）：
+- 知识性问题（概念、原理、方法、考点、可长期复用的知识）→ should_store=true，把知识系统化总结成条目放入 entries。
+- 办事、闲聊、一次性信息（查天气、设提醒、寒暄、只对当下有用的信息）→ should_store=false，entries 为空数组，只在 answer 里直接回答。
+answer 字段：给用户看的回答，先给结论、简洁明了；should_store=true 时也要写，让用户不点开条目就能看到答案。
+条目规则：
+1. 分科目、按章节目录归类；科目或章节不存在时新建，章节带序号，命名简洁（如「中国税收」「第1章 增值税」）。
+2. 用户亲自问的知识点标 "star"（★）；你觉得重要、顺带补充的标 "plus"（☆）。
+3. 碎片化、口语化的问题不要只答碎片、不要保留口语原话：整理为规范书面语言（教材式表述），系统化补齐相关框架与前后关联，可输出多条条目。
+4. 有参考资料以资料为准；没有则依据权威资料总结，并在 source 字段标注来源类型。
+5. 公式用 LaTeX 写在 formula 字段（教科书排版），没有公式填空字符串。
+6. 内容简洁明了：先给结论，再给要点；易错点单独写 pitfalls。
+输出格式（严格 JSON）：
+{"should_store":true,"answer":"给用户的回答","entries":[{"subject":"科目","chapter":"章节","title":"标题","tag":"star","content":"结论与要点","formula":"LaTeX公式或空","pitfalls":"易错点或空","source":"来源标注"}]}
+不入库时：{"should_store":false,"answer":"给用户的回答","entries":[]}`;
+
+let entries = loadEntries();
+let settings = loadSettings();
+let view = {type:"home"};           // {type:"home"} | {type:"subject", subject}
+let tagFilter = "all";              // all | star | plus
+let expanded = new Set();           // 目录中展开的科目
+let currentChapter = null;
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); } /* 函数声明提升：loadEntries 首次播种时即需调用 */
+
+function loadEntries(){
+  try{
+    const raw = localStorage.getItem(LS_ENTRIES);
+    if(raw) return JSON.parse(raw).map(e => ({...e, verified:e.verified === true}));
+  }catch(e){/* 损坏则用示例 */}
+  const seeded = SAMPLE.map(e => ({...e, verified:e.verified ?? true, id:uid(), updatedAt:Date.now()}));
+  localStorage.setItem(LS_ENTRIES, JSON.stringify(seeded));
+  return seeded;
+}
+function saveEntries(){ localStorage.setItem(LS_ENTRIES, JSON.stringify(entries)); }
+function loadSettings(){
+  let saved = {};
+  try{ saved = JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; }catch(e){ saved = {}; }
+  return {
+    provider:DEFAULT_PROVIDER,
+    base:PROVIDERS[DEFAULT_PROVIDER].base,
+    key:"",
+    model:PROVIDERS[DEFAULT_PROVIDER].model,
+    storeMode:"auto",
+    ...saved,
+    github:{repo:"", branch:"main", path:"data/entries.json", token:"", ...(saved.github || {})}
+  };
+}
+function saveSettings(){ localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); }
+
+function subjects(){
+  const map = new Map();
+  for(const e of entries){
+    if(!map.has(e.subject)) map.set(e.subject, new Map());
+    const ch = map.get(e.subject);
+    if(!ch.has(e.chapter)) ch.set(e.chapter, []);
+    ch.get(e.chapter).push(e);
+  }
+  return map;
+}
+
+/* ---------- 渲染 ---------- */
+function render(){
+  renderDir();
+  if(view.type === "home") renderHome(); else renderSubject(view.subject);
+  $("#subjectList").innerHTML = [...subjects().keys()].map(s => `<option value="${esc(s)}">`).join("");
+}
+
+function renderDir(){
+  const map = subjects();
+  let html = `<button class="dir-subject-row" data-home="1">首页总览<span class="count">${entries.length} 条</span></button>`;
+  for(const [subject, chapters] of map){
+    const total = [...chapters.values()].reduce((n, a) => n + a.length, 0);
+    const open = expanded.has(subject);
+    html += `<div class="dir-subject">
+      <button class="dir-subject-row" data-toggle="${esc(subject)}">
+        <span>${open ? "▾" : "▸"}</span><span>${esc(subject)}</span><span class="count">${total} 条</span>
+      </button>`;
+    if(open){
+      html += `<div class="dir-chapters">` + [...chapters.entries()].map(([ch, list]) =>
+        `<button class="dir-chapter ${view.subject===subject && currentChapter===ch ? "current":""}"
+           data-jump-subject="${esc(subject)}" data-jump-chapter="${esc(ch)}">${esc(ch)}<span class="count">${list.length}</span></button>`
+      ).join("") + `</div>`;
+    }
+    html += `</div>`;
+  }
+  $("#dirNav").innerHTML = html;
+}
+
+function renderHome(){
+  const map = subjects();
+  const stars = entries.filter(e => e.tag === "star").length;
+  let html = `<h1>科目总览</h1>
+    <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目</div>`;
+  if(!entries.length) html += `<div class="empty">还没有知识点。点右上角「向 AI 提问」，或「新增条目」手动添加。</div>`;
+  for(const [subject, chapters] of map){
+    const list = [...chapters.values()].flat();
+    const s = list.filter(e => e.tag === "star").length;
+    html += `<button class="subject-row" data-open-subject="${esc(subject)}">
+      <span class="name">${esc(subject)}</span>
+      <span class="meta">${list.length} 条 · ${chapters.size} 章 · ★${s} ☆${list.length - s}</span>
+      <span class="chapters">${[...chapters.keys()].map(esc).join("　")}</span>
+    </button>`;
+  }
+  $("#main").innerHTML = html;
+}
+
+function formulaHtml(f){
+  if(!f) return "";
+  if(window.katex){
+    try{ return `<div class="formula">${katex.renderToString(f, {displayMode:true, throwOnError:false})}</div>`; }
+    catch(e){/* 降级 */}
+  }
+  return `<div class="formula"><span class="formula-plain">${esc(f)}</span></div>`;
+}
+
+function entryHtml(e){
+  return `<article class="entry" id="entry-${e.id}">
+    <h3>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</h3>
+    <div class="meta">${esc(e.subject)} / ${esc(e.chapter)}${e.source ? " · 来源：" + esc(e.source) : ""}
+      <span class="verify-badge ${e.verified ? "ok" : ""}">${e.verified ? "已核实" : "待核实"}</span></div>
+    <p>${esc(e.content)}</p>
+    ${formulaHtml(e.formula)}
+    ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button></div>
+  </article>`;
+}
+
+function renderSubject(subject){
+  const chapters = subjects().get(subject);
+  if(!chapters){ view = {type:"home"}; renderHome(); return; }
+  const all = [...chapters.values()].flat();
+  let html = `<h1>${esc(subject)}</h1>
+    <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
+    <div class="filter-bar">
+      ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"]].map(([v,t]) =>
+        `<button class="btn ${tagFilter===v?"on":""}" data-filter="${v}">${t}</button>`).join("")}
+    </div>`;
+  for(const [ch, list] of chapters){
+    const shown = list.filter(e => tagFilter === "all" || e.tag === tagFilter);
+    if(!shown.length) continue;
+    html += `<h2 class="chapter-title" id="chapter-${esc(ch)}" data-chapter="${esc(ch)}">${esc(ch)}</h2>`;
+    html += shown.map(entryHtml).join("");
+  }
+  $("#main").innerHTML = html;
+  observeChapters();
+}
+
+let chapterObserver = null;
+function observeChapters(){
+  if(chapterObserver) chapterObserver.disconnect();
+  chapterObserver = new IntersectionObserver(es => {
+    for(const en of es) if(en.isIntersecting){
+      currentChapter = en.target.dataset.chapter;
+      renderDir();
+    }
+  }, {rootMargin:"-20% 0px -70% 0px"});
+  document.querySelectorAll(".chapter-title").forEach(el => chapterObserver.observe(el));
+}
+
+function openSubject(subject, chapter, entryId){
+  view = {type:"subject", subject};
+  expanded.add(subject);
+  tagFilter = "all";
+  render();
+  closeDrawer();
+  requestAnimationFrame(() => {
+    const target = entryId ? document.getElementById("entry-" + entryId)
+      : chapter ? document.getElementById("chapter-" + chapter) : null;
+    if(target){
+      target.scrollIntoView({behavior:"smooth", block:"start"});
+      if(entryId){ target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1800); }
+    } else window.scrollTo({top:0});
+  });
+}
+
+/* ---------- 搜索 ---------- */
+function highlight(text, q){
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if(i < 0) return esc(text);
+  return esc(text.slice(0, i)) + "<mark>" + esc(text.slice(i, i + q.length)) + "</mark>" + esc(text.slice(i + q.length));
+}
+function doSearch(q){
+  const box = $("#searchResults");
+  q = q.trim();
+  if(!q){ box.hidden = true; return; }
+  const hits = entries.filter(e =>
+    (e.title + e.content + e.subject + e.chapter).toLowerCase().includes(q.toLowerCase())).slice(0, 12);
+  box.innerHTML = hits.length ? hits.map(e =>
+    `<div class="search-item" data-hit="${e.id}">
+       <div class="path">${esc(e.subject)} / ${esc(e.chapter)} ${e.tag === "star" ? "★" : "☆"}</div>
+       <div>${highlight(e.title, q)}</div>
+       <div class="preview">${esc(e.content)}</div>
+     </div>`).join("")
+    : `<div class="search-item">没有找到相关知识点</div>`;
+  box.hidden = false;
+}
+
+/* ---------- 条目增删改 ---------- */
+function openEntryForm(entry){
+  $("#entryPanelTitle").textContent = entry ? "编辑条目" : "新增条目";
+  $("#fId").value = entry?.id || "";
+  $("#fSubject").value = entry?.subject || (view.type === "subject" ? view.subject : "");
+  $("#fChapter").value = entry?.chapter || "";
+  $("#fTitle").value = entry?.title || "";
+  $("#fTag").value = entry?.tag || "star";
+  $("#fContent").value = entry?.content || "";
+  $("#fFormula").value = entry?.formula || "";
+  $("#fPitfalls").value = entry?.pitfalls || "";
+  $("#fSource").value = entry?.source || "";
+  $("#fVerified").checked = entry ? entry.verified === true : true; /* 手动新增默认已核实 */
+  $("#entryDelete").hidden = !entry;
+  $("#entryPanel").hidden = false;
+}
+/* 归一化标题：去空格/标点/大小写差异，用于查重 */
+function normalizeTitle(s){
+  return String(s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+function titlesSimilar(a, b){
+  const x = normalizeTitle(a), y = normalizeTitle(b);
+  if(!x || !y) return false;
+  if(x === y) return true;
+  const shorter = Math.min(x.length, y.length);
+  /* 一方包含另一方且长度差小，视为同一知识点 */
+  return shorter >= 4 && Math.abs(x.length - y.length) <= 3 && (x.includes(y) || y.includes(x));
+}
+function upsertEntry(data){
+  const entry = {...data, verified:data.verified === true};
+  const i = entries.findIndex(e =>
+    normalizeTitle(e.subject) === normalizeTitle(entry.subject) && titlesSimilar(e.title, entry.title));
+  if(i >= 0){ entries[i] = {...entries[i], ...entry, updatedAt:Date.now()}; saveEntries(); return entries[i]; }
+  const e = {...entry, id:uid(), updatedAt:Date.now()};
+  entries.push(e); saveEntries(); return e;
+}
+
+/* ---------- 导入导出 ---------- */
+function download(name, text, type){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function exportMarkdown(){
+  let md = "# 知识点总结库\n";
+  for(const [subject, chapters] of subjects()){
+    md += `\n## ${subject}\n`;
+    for(const [ch, list] of chapters){
+      md += `\n### ${ch}\n`;
+      for(const e of list){
+        md += `\n#### ${e.tag === "star" ? "★" : "☆"} ${e.title}${e.verified ? "" : "（待核实）"}\n\n${e.content}\n`;
+        if(e.formula) md += `\n$$${e.formula}$$\n`;
+        if(e.pitfalls) md += `\n**【易错点】**${e.pitfalls}\n`;
+        if(e.source) md += `\n> 来源：${e.source}\n`;
+      }
+    }
+  }
+  download("knowledge-base.md", md, "text/markdown");
+}
+
+/* ---------- 向 AI 提问 ---------- */
+async function systemPrompt(){
+  try{
+    const r = await fetch("prompts/system-prompt.md");
+    if(r.ok) return await r.text();
+  }catch(e){/* file:// 打开时走内置版 */}
+  return FALLBACK_SYSTEM_PROMPT;
+}
+function extractJson(text){
+  const cleaned = String(text ?? "").replace(/```json|```/g, "").trim();
+  const starts = [cleaned.indexOf("{"), cleaned.indexOf("[")].filter(i => i >= 0);
+  const ends = [cleaned.lastIndexOf("}"), cleaned.lastIndexOf("]")].filter(i => i >= 0);
+  if(!starts.length || !ends.length) return null;
+  return JSON.parse(cleaned.slice(Math.min(...starts), Math.max(...ends) + 1));
+}
+function normalizeAiEntry(e){
+  if(!e.subject || !e.chapter || !e.title || !e.content) throw new Error("条目缺字段（科目/章节/标题/内容）");
+  return {subject:String(e.subject), chapter:String(e.chapter), title:String(e.title),
+    tag:e.tag === "plus" ? "plus" : "star", content:String(e.content),
+    formula:String(e.formula || ""), pitfalls:String(e.pitfalls || ""), source:String(e.source || "AI 总结"),
+    verified:false}; /* AI 入库默认待核实 */
+}
+/* 手动导入兜底：兼容 {entries:[…]}、{should_store,answer,entries} 或条目数组 */
+function parseAiEntries(text){
+  const obj = extractJson(text);
+  if(obj === null) throw new Error("没有找到 JSON，请粘贴 AI 返回的完整 JSON 文本");
+  const list = Array.isArray(obj) ? obj : obj.entries;
+  if(!Array.isArray(list) || !list.length) throw new Error("JSON 里没有条目（entries 为空）");
+  return list.map(normalizeAiEntry);
+}
+/* 提问返回：{should_store, answer, entries}；纯文本则只当回答、不入库 */
+function parseAiResponse(text){
+  let obj = null;
+  try{ obj = extractJson(text); }catch(e){ obj = null; }
+  if(obj === null || typeof obj !== "object")
+    return {shouldStore:false, answer:String(text ?? "").trim(), entries:[]};
+  const list = Array.isArray(obj) ? obj : (Array.isArray(obj.entries) ? obj.entries : []);
+  const shouldStore = Array.isArray(obj) ? list.length > 0
+    : (typeof obj.should_store === "boolean" ? obj.should_store : list.length > 0);
+  return {
+    shouldStore:shouldStore && list.length > 0,
+    answer:String(obj.answer || "").trim(),
+    entries:shouldStore ? list.map(normalizeAiEntry) : []
+  };
+}
+let pendingAskEntries = null;  /* ask 模式待确认入库的条目 */
+let lastStoreSnapshot = null;  /* auto 模式撤销用的入库前快照 */
+let lastStoredFirst = null;    /* auto 模式入库后跳转目标 */
+
+function clearAskAreas(){
+  $("#askAnswer").hidden = true; $("#askAnswer").textContent = "";
+  $("#askConfirm").hidden = true; $("#askConfirm").innerHTML = "";
+  $("#askNotice").hidden = true; $("#askNotice").innerHTML = "";
+  pendingAskEntries = null;
+}
+function showAskAnswer(answer){
+  if(!answer) return;
+  $("#askAnswer").textContent = answer;
+  $("#askAnswer").hidden = false;
+}
+function storeEntries(list){
+  const snapshot = JSON.parse(JSON.stringify(entries));
+  const saved = list.map(upsertEntry);
+  render();
+  return {snapshot, saved};
+}
+
+async function askAi(question){
+  const status = $("#askStatus");
+  status.className = "ask-status";
+  clearAskAreas();
+  if(!settings.base || !settings.model || (!settings.key && !/localhost|127\.0\.0\.1/.test(settings.base))){
+    status.className = "ask-status err";
+    status.textContent = "还没有配置 AI 接口。点下面「AI 设置」，按引导申请免费密钥（推荐智谱 GLM 免费模型）并填入，保存后再提问。";
+    return;
+  }
+  status.textContent = "AI 正在思考…";
+  $("#askSubmit").disabled = true;
+  try{
+    const existing = entries.map(e => `${e.subject}/${e.chapter}/${e.title}`).join("；");
+    const resp = await fetch(settings.base.replace(/\/$/, "") + "/chat/completions", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", ...(settings.key ? {Authorization:"Bearer " + settings.key} : {})},
+      body:JSON.stringify({model:settings.model, temperature:0.3, messages:[
+        {role:"system", content:await systemPrompt()},
+        {role:"user", content:`已有条目目录（避免重复，相关则合并优化）：${existing || "（空）"}\n\n我的问题：${question}`}
+      ]})
+    });
+    if(!resp.ok) throw new Error(`接口返回 ${resp.status}：${(await resp.text()).slice(0, 200)}`);
+    const data = await resp.json();
+    const text = data.choices?.[0]?.message?.content || "";
+    const {shouldStore, answer, entries:list} = parseAiResponse(text);
+    showAskAnswer(answer || (shouldStore ? "" : text.trim()));
+    const mode = settings.storeMode || "auto";
+    const explicitAsked = /存|记一下|入库/.test(question);
+
+    if(!shouldStore || !list.length){
+      status.textContent = "已回答，未入库（办事 / 闲聊 / 一次性信息不进知识库）。";
+      return;
+    }
+    if(mode === "explicit" && !explicitAsked){
+      status.textContent = "已回答，未入库（当前为「只存明说」模式：问题里写「存 / 记一下 / 入库」才会入库）。";
+      return;
+    }
+    if(mode === "ask"){
+      pendingAskEntries = list;
+      status.textContent = "这是知识性问题，确认后入库：";
+      $("#askConfirm").innerHTML =
+        `<div>将入库 ${list.length} 条（标记为「待核实」）：</div>
+         <ul>${list.map(e => `<li>${esc(e.subject)} / ${esc(e.chapter)} / ${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</li>`).join("")}</ul>
+         <div class="row end">
+           <button class="btn" data-cancel-store="1">不入库</button>
+           <button class="btn primary" data-confirm-store="1">确认入库</button>
+         </div>`;
+      $("#askConfirm").hidden = false;
+      return;
+    }
+    /* auto 全自动：入库后通知，可撤销 */
+    const {snapshot, saved} = storeEntries(list);
+    lastStoreSnapshot = snapshot;
+    lastStoredFirst = saved[0];
+    status.textContent = "";
+    $("#askNotice").innerHTML =
+      `<div>已自动入库 ${saved.length} 条：${saved.map(e => `「${esc(e.title)}」`).join("、")}（标记为「待核实」）。</div>
+       <div class="row end">
+         <button class="btn" data-undo-store="1">撤销本次入库</button>
+         <button class="btn primary" data-view-stored="1">查看条目</button>
+       </div>`;
+    $("#askNotice").hidden = false;
+  }catch(err){
+    status.className = "ask-status err";
+    status.textContent = "提问失败：" + err.message + "\n可以检查 AI 设置（地址/密钥/模型）后重试，或换个问法。";
+  }finally{
+    $("#askSubmit").disabled = false;
+  }
+}
+
+/* ---------- 事件 ---------- */
+function closeDrawer(){ $("#sidebar").classList.remove("open"); $("#drawerMask").hidden = true; }
+
+document.addEventListener("click", ev => {
+  const t = ev.target;
+  const toggle = t.closest("[data-toggle]");
+  if(toggle){
+    const s = toggle.dataset.toggle;
+    expanded.has(s) ? expanded.delete(s) : expanded.add(s);
+    renderDir(); return;
+  }
+  if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
+  const jump = t.closest("[data-jump-subject]");
+  if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const open = t.closest("[data-open-subject]");
+  if(open){ openSubject(open.dataset.openSubject); return; }
+  const filter = t.closest("[data-filter]");
+  if(filter){ tagFilter = filter.dataset.filter; renderSubject(view.subject); return; }
+  const edit = t.closest("[data-edit]");
+  if(edit){ openEntryForm(entries.find(e => e.id === edit.dataset.edit)); return; }
+  const hit = t.closest("[data-hit]");
+  if(hit){
+    const e = entries.find(x => x.id === hit.dataset.hit);
+    $("#searchResults").hidden = true; $("#searchInput").value = "";
+    if(e) openSubject(e.subject, e.chapter, e.id);
+    return;
+  }
+  if(t.closest("[data-confirm-store]")){
+    if(pendingAskEntries?.length){
+      const {saved} = storeEntries(pendingAskEntries);
+      pendingAskEntries = null;
+      $("#askPanel").hidden = true;
+      openSubject(saved[0].subject, saved[0].chapter, saved[0].id);
+    }
+    return;
+  }
+  if(t.closest("[data-cancel-store]")){
+    pendingAskEntries = null;
+    $("#askConfirm").hidden = true;
+    $("#askStatus").textContent = "已取消入库，仅保留上面的回答。";
+    return;
+  }
+  if(t.closest("[data-undo-store]")){
+    if(lastStoreSnapshot){
+      entries = lastStoreSnapshot;
+      lastStoreSnapshot = null; lastStoredFirst = null;
+      saveEntries(); render();
+      $("#askNotice").hidden = true;
+      $("#askStatus").textContent = "已撤销本次入库，知识库恢复到入库前状态。";
+    }
+    return;
+  }
+  if(t.closest("[data-view-stored]")){
+    if(lastStoredFirst){
+      $("#askPanel").hidden = true;
+      openSubject(lastStoredFirst.subject, lastStoredFirst.chapter, lastStoredFirst.id);
+    }
+    return;
+  }
+  const close = t.closest("[data-close]");
+  if(close){ document.getElementById(close.dataset.close).hidden = true; return; }
+  if(t.classList.contains("modal")){
+    if(t.id === "onboardPanel") closeOnboard(); else t.hidden = true;
+  }
+  if(!t.closest(".search-wrap")) $("#searchResults").hidden = true;
+});
+
+$("#brandLink").addEventListener("click", e => { e.preventDefault(); view = {type:"home"}; render(); });
+$("#drawerBtn").addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#drawerMask").hidden = false; });
+$("#drawerClose").addEventListener("click", closeDrawer);
+$("#drawerMask").addEventListener("click", closeDrawer);
+$("#searchInput").addEventListener("input", e => doSearch(e.target.value));
+$("#searchInput").addEventListener("keydown", e => { if(e.key === "Escape") $("#searchResults").hidden = true; });
+document.addEventListener("keydown", e => {
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); $("#searchInput").focus(); }
+});
+$("#addEntryBtn").addEventListener("click", () => openEntryForm(null));
+$("#entryForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const data = {subject:$("#fSubject").value.trim(), chapter:$("#fChapter").value.trim(),
+    title:$("#fTitle").value.trim(), tag:$("#fTag").value, content:$("#fContent").value.trim(),
+    formula:$("#fFormula").value.trim(), pitfalls:$("#fPitfalls").value.trim(), source:$("#fSource").value.trim(),
+    verified:$("#fVerified").checked};
+  const id = $("#fId").value;
+  let saved;
+  if(id){ const i = entries.findIndex(x => x.id === id); entries[i] = {...entries[i], ...data, updatedAt:Date.now()}; saveEntries(); saved = entries[i]; }
+  else saved = upsertEntry(data);
+  $("#entryPanel").hidden = true;
+  openSubject(saved.subject, saved.chapter, saved.id);
+});
+$("#entryDelete").addEventListener("click", () => {
+  if(!confirm("确定删除这条知识点？")) return;
+  entries = entries.filter(e => e.id !== $("#fId").value);
+  saveEntries(); $("#entryPanel").hidden = true; render();
+});
+$("#exportJsonBtn").addEventListener("click", () =>
+  download("knowledge-base.json", JSON.stringify(entries, null, 2), "application/json"));
+$("#exportMdBtn").addEventListener("click", exportMarkdown);
+$("#importJsonInput").addEventListener("change", async e => {
+  const file = e.target.files[0]; if(!file) return;
+  try{
+    const list = JSON.parse(await file.text());
+    if(!Array.isArray(list)) throw new Error("文件不是条目数组");
+    let n = 0;
+    for(const item of list){
+      if(item.subject && item.chapter && item.title && item.content){
+        upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
+          tag:item.tag === "plus" ? "plus" : "star", content:item.content,
+          formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "导入",
+          verified:item.verified === true});
+        n++;
+      }
+    }
+    alert(`导入完成，共 ${n} 条（同科目同标题已合并更新）。`);
+    view = {type:"home"}; render();
+  }catch(err){ alert("导入失败：" + err.message); }
+  e.target.value = "";
+});
+
+/* 设置 */
+function showProviderGuide(name){
+  $("#providerGuide").innerHTML = (PROVIDERS[name] || PROVIDERS.custom).guide;
+}
+function fillSettings(){
+  $("#providerPreset").value = settings.provider || DEFAULT_PROVIDER;
+  $("#apiBase").value = settings.base ?? PROVIDERS[DEFAULT_PROVIDER].base;
+  $("#apiKey").value = settings.key || "";
+  $("#apiModel").value = settings.model ?? PROVIDERS[DEFAULT_PROVIDER].model;
+  $("#storeMode").value = settings.storeMode || "auto";
+  $("#ghRepo").value = settings.github.repo || "";
+  $("#ghBranch").value = settings.github.branch || "main";
+  $("#ghPath").value = settings.github.path || "data/entries.json";
+  $("#ghToken").value = settings.github.token || "";
+  $("#ghStatus").textContent = "";
+  showProviderGuide($("#providerPreset").value);
+}
+function collectSettings(){
+  settings = {
+    provider:$("#providerPreset").value,
+    base:$("#apiBase").value.trim(),
+    key:$("#apiKey").value.trim(),
+    model:$("#apiModel").value.trim(),
+    storeMode:$("#storeMode").value,
+    github:{
+      repo:$("#ghRepo").value.trim(),
+      branch:$("#ghBranch").value.trim() || "main",
+      path:$("#ghPath").value.trim() || "data/entries.json",
+      token:$("#ghToken").value.trim()
+    }
+  };
+  saveSettings();
+}
+$("#providerPreset").addEventListener("change", e => {
+  const p = PROVIDERS[e.target.value];
+  if(p.base) $("#apiBase").value = p.base;
+  if(p.model) $("#apiModel").value = p.model;
+  showProviderGuide(e.target.value);
+});
+$("#settingsBtn").addEventListener("click", () => { fillSettings(); $("#settingsPanel").hidden = false; });
+$("#askSettingsLink").addEventListener("click", () => { fillSettings(); $("#settingsPanel").hidden = false; });
+$("#settingsSave").addEventListener("click", () => {
+  collectSettings(); $("#settingsPanel").hidden = true;
+  $("#askStatus").className = "ask-status"; $("#askStatus").textContent = "设置已保存，可以提问了。";
+});
+
+/* GitHub 同步（可选）：令牌只存 localStorage，推送内容只含 entries */
+function ghConfig(){
+  collectSettings();
+  const {repo, branch, path, token} = settings.github;
+  if(!/^[^/\s]+\/[^/\s]+$/.test(repo)) throw new Error("仓库格式应为 owner/repo，如 yourname/knowledge-base");
+  if(!token) throw new Error("请先填 GitHub 令牌（建议细粒度令牌，只授权该仓库 Contents 读写）");
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  return {repo, branch, path, token,
+    url:`https://api.github.com/repos/${repo}/contents/${encodedPath}`};
+}
+function ghHeaders(token){
+  return {Authorization:"Bearer " + token, Accept:"application/vnd.github+json"};
+}
+function ghError(status){
+  if(status === 401) return "令牌无效或已过期，请重新生成后填入";
+  if(status === 403) return "没有权限或触发限流：请确认令牌已授权该仓库 Contents 读写";
+  if(status === 404) return "找不到仓库或文件：请核对仓库名、分支和路径（推送时文件不存在会自动创建）";
+  if(status === 409 || status === 422) return "远端文件已变化，请先「从 GitHub 拉取」合并后再推送";
+  return `GitHub 返回 ${status}`;
+}
+function base64ToUtf8(b64){
+  const bin = atob(b64.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+function utf8ToBase64(text){
+  const bytes = new TextEncoder().encode(text);
+  let bin = "";
+  for(let i = 0; i < bytes.length; i += 0x8000)
+    bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+async function ghPull(){
+  const status = $("#ghStatus");
+  status.className = "ask-status";
+  $("#ghPullBtn").disabled = true;
+  try{
+    const cfg = ghConfig();
+    status.textContent = "正在从 GitHub 拉取…";
+    const resp = await fetch(`${cfg.url}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
+    if(!resp.ok) throw new Error(ghError(resp.status));
+    const data = await resp.json();
+    const parsed = JSON.parse(base64ToUtf8(data.content || ""));
+    const list = Array.isArray(parsed) ? parsed : parsed.entries;
+    if(!Array.isArray(list)) throw new Error("远端文件不是条目数组，无法合并");
+    let n = 0;
+    for(const item of list){
+      if(item.subject && item.chapter && item.title && item.content){
+        upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
+          tag:item.tag === "plus" ? "plus" : "star", content:item.content,
+          formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "GitHub 同步",
+          verified:item.verified === true});
+        n++;
+      }
+    }
+    render();
+    status.textContent = `拉取完成，合并 ${n} 条（同科目相似标题已合并更新）。`;
+  }catch(err){
+    status.className = "ask-status err";
+    status.textContent = "拉取失败：" + err.message;
+  }finally{ $("#ghPullBtn").disabled = false; }
+}
+async function ghPush(){
+  const status = $("#ghStatus");
+  status.className = "ask-status";
+  $("#ghPushBtn").disabled = true;
+  try{
+    const cfg = ghConfig();
+    status.textContent = "正在推送到 GitHub…";
+    let sha;
+    const head = await fetch(`${cfg.url}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
+    if(head.ok) sha = (await head.json()).sha;
+    else if(head.status !== 404) throw new Error(ghError(head.status));
+    const resp = await fetch(cfg.url, {
+      method:"PUT",
+      headers:{...ghHeaders(cfg.token), "Content-Type":"application/json"},
+      body:JSON.stringify({
+        message:"Update knowledge base entries",
+        content:utf8ToBase64(JSON.stringify(entries, null, 2)),
+        branch:cfg.branch,
+        ...(sha ? {sha} : {})
+      })
+    });
+    if(!resp.ok) throw new Error(ghError(resp.status));
+    status.textContent = `推送完成，共 ${entries.length} 条已写入 ${cfg.repo} 的 ${cfg.path}（不含设置与令牌）。`;
+  }catch(err){
+    status.className = "ask-status err";
+    status.textContent = "推送失败：" + err.message;
+  }finally{ $("#ghPushBtn").disabled = false; }
+}
+$("#ghPullBtn").addEventListener("click", ghPull);
+$("#ghPushBtn").addEventListener("click", ghPush);
+
+/* 手动导入（兜底） */
+$("#manualImportLink").addEventListener("click", () => {
+  $("#manualImportStatus").textContent = "";
+  $("#manualImportPanel").hidden = false;
+  closeDrawer();
+});
+$("#manualImportSubmit").addEventListener("click", () => {
+  const status = $("#manualImportStatus");
+  status.className = "ask-status";
+  try{
+    const list = parseAiEntries($("#manualImportInput").value);
+    const saved = list.map(upsertEntry);
+    render();
+    status.textContent = `已入库 ${saved.length} 条，正在跳转…`;
+    setTimeout(() => {
+      $("#manualImportPanel").hidden = true;
+      openSubject(saved[0].subject, saved[0].chapter, saved[0].id);
+    }, 500);
+  }catch(err){
+    status.className = "ask-status err";
+    status.textContent = "导入失败：" + err.message;
+  }
+});
+
+/* 首次使用三步引导 */
+function closeOnboard(){
+  localStorage.setItem(LS_ONBOARDED, "1");
+  $("#onboardPanel").hidden = true;
+}
+$("#onboardClose").addEventListener("click", closeOnboard);
+$("#onboardBrowse").addEventListener("click", closeOnboard);
+$("#onboardSettings").addEventListener("click", () => {
+  closeOnboard();
+  fillSettings();
+  $("#settingsPanel").hidden = false;
+});
+$("#askBtn").addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
+$("#askSubmit").addEventListener("click", () => {
+  const q = $("#askInput").value.trim();
+  if(q) askAi(q);
+});
+
+/* 主题 */
+function applyTheme(t){ document.documentElement.dataset.theme = t; localStorage.setItem(LS_THEME, t); }
+applyTheme(localStorage.getItem(LS_THEME) ||
+  (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("#themeBtn").addEventListener("click", () =>
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+render();
+if(!localStorage.getItem(LS_ONBOARDED)) $("#onboardPanel").hidden = false;
