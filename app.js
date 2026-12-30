@@ -270,7 +270,7 @@ function entryHtml(e){
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
     ${relatedHtml(e)}
-    <div class="entry-actions"><button data-edit="${e.id}">编辑</button></div>
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button></div>
   </article>`;
 }
 
@@ -587,6 +587,12 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const share = t.closest("[data-share]");
+  if(share){
+    const url = location.origin + location.pathname + "#entry-" + share.dataset.share;
+    navigator.clipboard?.writeText(url).then(()=>alert("直达链接已复制：\n"+url),()=>prompt("复制直达链接",url));
+    return;
+  }
   const sampleQ = t.closest("[data-sample-q]");
   if(sampleQ){ $("#askPanel").hidden = false; $("#askInput").value = sampleQ.dataset.sampleQ; $("#askInput").focus(); return; }
   const crumbS = t.closest("[data-crumb-subject]");
@@ -700,8 +706,10 @@ $("#entryDelete").addEventListener("click", () => {
   entries = entries.filter(e => e.id !== $("#fId").value);
   saveEntries(); $("#entryPanel").hidden = true; render();
 });
-$("#exportJsonBtn").addEventListener("click", () =>
-  download("knowledge-base.json", JSON.stringify(entries, null, 2), "application/json"));
+$("#exportJsonBtn").addEventListener("click", () => {
+  localStorage.setItem("akb_last_export", String(Date.now()));
+  download("knowledge-base.json", JSON.stringify(entries, null, 2), "application/json");
+});
 $("#exportMdBtn").addEventListener("click", exportMarkdown);
 $("#importJsonInput").addEventListener("change", async e => {
   const file = e.target.files[0]; if(!file) return;
@@ -902,6 +910,13 @@ $("#onboardSettings").addEventListener("click", () => {
 $("#mNavDir")?.addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#drawerMask").hidden = false; });
 $("#mNavSearch")?.addEventListener("click", () => { window.scrollTo({top:0, behavior:"smooth"}); $("#searchInput").focus(); });
 $("#mNavAsk")?.addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
+$("#reviewBtn")?.addEventListener("click", () => {
+  if(!entries.length){ alert("还没有条目可抽查"); return; }
+  const e = entries[Math.floor(Math.random()*entries.length)];
+  if(confirm("抽查："+e.subject+" / "+e.chapter+"\n\n"+e.title+"\n\n先自己回忆，再点确定看内容")){
+    openSubject(e.subject, e.chapter, e.id);
+  }
+});
 $("#askBtn").addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
 $("#askSubmit").addEventListener("click", () => {
   const q = $("#askInput").value.trim();
@@ -916,4 +931,12 @@ $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 render();
+if(location.hash.startsWith("#entry-")){
+  const e = entries.find(x => x.id === location.hash.slice(7));
+  if(e) openSubject(e.subject, e.chapter, e.id);
+}
+if("serviceWorker" in navigator && location.protocol.startsWith("http"))
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(entries.length >= 30 && Date.now() - Number(localStorage.getItem("akb_last_export") || 0) > 7*24*3600*1000)
+  setTimeout(()=>alert("知识库已有 "+entries.length+" 条，建议导出 JSON 备份，防止清缓存丢失。"), 800);
 if(!localStorage.getItem(LS_ONBOARDED)) $("#onboardPanel").hidden = false;

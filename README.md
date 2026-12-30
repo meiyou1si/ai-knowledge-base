@@ -1,5 +1,10 @@
 # AI Knowledge Base — AI 学习知识库
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![在线演示](https://img.shields.io/badge/在线演示-GitHub%20Pages-brightgreen)](https://meiyou1si.github.io/ai-knowledge-base/)
+
+**[▶ 在线体验](https://meiyou1si.github.io/ai-knowledge-base/)**（打开即用，示例数据 17 条；填免费 AI 密钥后可提问自动入库）
+
 **AI 学习知识库，专为备考学生。** 一个不局限于某个 AI 的个人知识库框架：**你问 AI 知识点，AI 按一套固定规则自行系统化总结，自动归类入库**，长成一个分科目、按章节、公式教科书排版的知识点库。问一句，库里长出一小节体系；考前按科目章节翻、搜、筛，就能复习。
 
 适合：期末复习、考研、考公、考证等一切需要「边问边攒、成体系复习」的备考场景。科目可随时新建，不只服务某一次考试。
