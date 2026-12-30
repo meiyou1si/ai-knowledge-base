@@ -276,32 +276,29 @@ function renderHome(){
   const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
   const map = subjects();
   const stars = entries.filter(e => e.tag === "star").length;
-  const weak = entries.filter(e => e.mastery === "weak").length;
-  const unverified = entries.filter(e => !e.verified).length;
-  let html = `<h1>科目总览</h1>
-    <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目${weak ? ` · 还不熟 ${weak}` : ""}${unverified ? ` · 待核实 ${unverified}` : ""}</div>`;
-  if(!entries.length) html += `<div class="empty">还没有知识点。点一个示例问题开始，或「新增条目」手动添加。
-    <div class="row" style="justify-content:center">
-      ${["什么是租赁负债？","协方差和相关系数有什么区别？","矛盾的普遍性与特殊性怎么理解？"].map(q =>
-        `<button class="btn small" data-sample-q="${q}">${q}</button>`).join("")}
-    </div></div>`;
-  const recent = [...entries].sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 5);
-  if(recent.length){
-    html += `<h2 class="home-h2">最近更新</h2>` + recent.map(e =>
-      `<button class="recent-row" data-related="${e.id}">
-        <span>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</span>
-        <span class="meta">${esc(e.subject)} / ${esc(e.chapter)}</span>
-      </button>`).join("");
-  }
-  html += `<h2 class="home-h2">全部科目</h2>`;
-  for(const [subject, chapters] of map){
-    const list = [...chapters.values()].flat();
-    const s = list.filter(e => e.tag === "star").length;
-    html += `<button class="subject-row" data-open-subject="${esc(subject)}">
-      <span class="name">${esc(subject)}</span>
-      <span class="meta">${list.length} 条 · ${chapters.size} 章 · ★${s} ☆${list.length - s}</span>
-      <span class="chapters">${[...chapters.keys()].map(esc).join("　")}</span>
+  const weakList = entries.filter(e => e.mastery === "weak");
+  const unverifiedList = entries.filter(e => !e.verified);
+  const row = e => `<button class="recent-row" data-related="${e.id}">
+      <span>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</span>
+      <span class="meta">${esc(e.subject)} / ${esc(e.chapter)}</span>
     </button>`;
+  let html = `<h1>首页总览</h1>
+    <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目 · 题库 ${quizBank.length} 套</div>`;
+  if(!entries.length){
+    html += `<div class="empty">还没有知识点。点一个示例问题开始，或「新增条目」手动添加。
+      <div class="row" style="justify-content:center">
+        ${["什么是租赁负债？","协方差和相关系数有什么区别？","矛盾的普遍性与特殊性怎么理解？"].map(q =>
+          `<button class="btn small" data-sample-q="${q}">${q}</button>`).join("")}
+      </div></div>`;
+  } else {
+    html += `<h2 class="home-h2">还不熟（${weakList.length}）</h2>`;
+    html += weakList.length ? weakList.slice(0, 15).map(row).join("")
+      : `<div class="empty">没有标记不熟的条目。复习时点条目下方的「标记不熟」，这里会汇总成清单。</div>`;
+    if(weakList.length > 15) html += `<div class="stats">只显示前 15 条，其余去各科目页用「还不熟」筛选看。</div>`;
+    html += `<h2 class="home-h2">待核实（${unverifiedList.length}）</h2>`;
+    html += unverifiedList.length ? unverifiedList.slice(0, 15).map(row).join("")
+      : `<div class="empty">全部条目都已核实。</div>`;
+    if(unverifiedList.length > 15) html += `<div class="stats">只显示前 15 条，其余去各科目页用「待核实」筛选看。</div>`;
   }
   $("#main").innerHTML = html;
 }
