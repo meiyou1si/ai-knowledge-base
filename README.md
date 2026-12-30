@@ -2,8 +2,11 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![在线演示](https://img.shields.io/badge/在线演示-GitHub%20Pages-brightgreen)](https://meiyou1si.github.io/ai-knowledge-base/)
+[![最新发布](https://img.shields.io/github/v/release/meiyou1si/ai-knowledge-base)](https://github.com/meiyou1si/ai-knowledge-base/releases/latest)
 
-**[▶ 在线体验](https://meiyou1si.github.io/ai-knowledge-base/)**（打开即用，示例数据 17 条；填免费 AI 密钥后可提问自动入库）
+**[▶ 在线体验](https://meiyou1si.github.io/ai-knowledge-base/)**（打开即用，示例数据 17 条；填免费 AI 密钥后可提问自动入库） · **[⬇ 下载桌面客户端 + 浏览器插件](https://github.com/meiyou1si/ai-knowledge-base/releases/latest)**
+
+本仓库 main 分支包含全部形态的最新代码：网页/PWA、Tauri 桌面客户端（`src-tauri/`）、浏览器插件（`extension/`）、MCP 服务（`mcp-server/`）、Skill 包（`skill/`）。Releases 里的安装包由 main 分支代码构建，版本与代码一致。
 
 **AI 学习知识库，专为备考学生。** 一个不局限于某个 AI 的个人知识库框架：**你问 AI 知识点，AI 按一套固定规则自行系统化总结，自动归类入库**，长成一个分科目、按章节、公式教科书排版的知识点库。问一句，库里长出一小节体系；考前按科目章节翻、搜、筛，就能复习。
 
