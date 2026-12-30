@@ -983,15 +983,70 @@ $("#askSubmit").addEventListener("click", () => {
 });
 
 /* AI 自动出题：以条目+参考资料为依据，合一版 */
-async function readReferenceFile(file){
+function loadScript(src){
+  return new Promise((res, rej) => {
+    const el = document.createElement("script");
+    el.src = src; el.onload = res;
+    el.onerror = () => rej(new Error("解析组件加载失败，请检查网络后重试"));
+    document.head.appendChild(el);
+  });
+}
+async function readZipXmlTexts(file, pickFiles, paraTag){
+  if(!window.JSZip) await loadScript("https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js");
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const names = pickFiles(Object.keys(zip.files));
+  if(!names.length) throw new Error("这份文件里没找到可读的文字内容");
+  let out = "";
+  for(const name of names){
+    const xml = await zip.file(name).async("string");
+    const doc = new DOMParser().parseFromString(xml, "text/xml");
+    const paras = [...doc.getElementsByTagName("*")].filter(el => el.localName === paraTag);
+    for(const para of paras){
+      const texts = [...para.getElementsByTagName("*")]
+        .filter(el => el.localName === "t").map(el => el.textContent);
+      if(texts.length) out += texts.join("") + "\n";
+    }
+    out += "\n";
+  }
+  if(out.trim().length < 20) throw new Error("这份文件解析出的文字太少，可能主要是图片，请换一份或导出为 PDF 后上传");
+  return out;
+}
+async function ocrPdf(pdf, onStatus){
+  if(!window.Tesseract)
+    await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js");
+  const maxPages = Math.min(pdf.numPages, 30);
+  if(onStatus) onStatus(`这份 PDF 是扫描版，正在 OCR 识别文字（共 ${pdf.numPages} 页${pdf.numPages > 30 ? "，先识别前 30 页" : ""}，每页约需数秒）…`);
+  const worker = await Tesseract.createWorker("chi_sim+eng");
+  try{
+    let text = "";
+    for(let i = 1; i <= maxPages; i++){
+      if(onStatus) onStatus(`扫描版 OCR 识别中：第 ${i} / ${maxPages} 页…`);
+      const page = await pdf.getPage(i);
+      const viewport = page.getViewport({scale:1.8});
+      const canvas = document.createElement("canvas");
+      canvas.width = viewport.width; canvas.height = viewport.height;
+      await page.render({canvasContext:canvas.getContext("2d"), viewport}).promise;
+      const {data} = await worker.recognize(canvas);
+      text += data.text + "\n";
+    }
+    if(text.trim().length < 50) throw new Error("OCR 也没识别出文字，这份扫描件可能太模糊，请换一份清晰的");
+    return text;
+  }finally{ await worker.terminate().catch(()=>{}); }
+}
+async function readReferenceFile(file, onStatus){
   if(!file) return "";
-  if(/\.pdf$/i.test(file.name)){
+  const name = file.name.toLowerCase();
+  if(name.endsWith(".docx"))
+    return readZipXmlTexts(file, () => ["word/document.xml"], "p");
+  if(name.endsWith(".pptx"))
+    return readZipXmlTexts(file, names => names
+      .filter(n => /^ppt\/slides\/slide\d+\.xml$/.test(n))
+      .sort((a,b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0])), "p");
+  if(name.endsWith(".doc") || name.endsWith(".ppt"))
+    throw new Error("旧版 .doc/.ppt 格式浏览器解析不了，请另存为 .docx/.pptx 或导出 PDF 后上传");
+  if(name.endsWith(".pdf")){
     if(!window.pdfjsLib){
-      await new Promise((res, rej) => {
-        const s = document.createElement("script");
-        s.src = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
-        s.onload = res; s.onerror = rej; document.head.appendChild(s);
-      });
+      await loadScript("https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js");
       pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
     }
     const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
@@ -1001,8 +1056,8 @@ async function readReferenceFile(file){
       const tc = await page.getTextContent();
       text += tc.items.map(it => it.str).join(" ") + "\n";
     }
-    if(text.trim().length < 50) throw new Error("这份 PDF 解析不出文字，可能是扫描版，请换文字版资料");
-    return text;
+    if(text.trim().length >= 50) return text;
+    return ocrPdf(pdf, onStatus); /* 扫描版：OCR 兜底 */
   }
   return await file.text();
 }
@@ -1030,8 +1085,8 @@ function renderQuiz(){
   const total = quizState.types.filter(t => t.on).reduce((n,t) => n + (Number(t.count)||0), 0);
   $("#main").innerHTML = `
     <div class="breadcrumb"><button data-home="1">首页</button> / <span>AI 出题</span></div>
-    <h1>AI 自动出题（合一版）</h1>
-    <div class="stats">以库里条目为依据出题；上传参考资料后以资料为准。资料只在本地解析，只发给你自己配置的 AI 接口。扫描版 PDF 无法解析文字。生成后自动存入题库。</div>
+    <h1>AI 自动出题</h1>
+    <div class="stats">以库里条目为依据出题；上传参考资料后以资料为准。资料只在本地解析，只发给你自己配置的 AI 接口。支持 PDF（扫描版自动 OCR 识别，较慢）、Word、PPT、TXT、Markdown。生成后自动存入题库。</div>
     <div class="quiz-form">
       <div class="quiz-field">
         <label for="quizSubject">科目（可选择已有科目，也可输入新科目）</label>
@@ -1044,8 +1099,8 @@ function renderQuiz(){
         </div>
         <span class="hint">${!quizState.subject ? "点右边箭头选已有科目，也可以直接打字输入新科目" : subjectCount ? `库里有 ${subjectCount} 条「${esc(quizState.subject)}」条目，将以条目为依据出题` : `「${esc(quizState.subject)}」是新科目，库里暂无条目，请上传参考资料，以资料为准出题`}</span>
       </div>
-      <label>参考资料（可选，PDF / TXT / Markdown）
-        <input id="quizFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf">
+      <label>参考资料（可选，PDF / Word / PPT / TXT / Markdown）
+        <input id="quizFile" type="file" accept=".pdf,.docx,.pptx,.txt,.md,text/plain,application/pdf">
         ${quizState.fileName ? `<span class="hint">已选：${esc(quizState.fileName)}</span>` : ""}
       </label>
       <div class="quiz-types">
@@ -1103,7 +1158,7 @@ function renderQuiz(){
   }));
   $("#quizSubmit").addEventListener("click", generateQuiz);
   $("#quizDownload")?.addEventListener("click", () =>
-    download("练习题-合一版.md", quizState.output, "text/markdown"));
+    download("练习题.md", quizState.output, "text/markdown"));
   $("#quizCopy")?.addEventListener("click", () =>
     navigator.clipboard?.writeText(quizState.output).then(()=>alert("已复制全文"),()=>{}));
 }
@@ -1128,8 +1183,8 @@ async function generateQuiz(){
   submitBtn.disabled = true; submitBtn.textContent = "生成中…";
   setStatus("正在解析资料并出题，题量大时可能需要一两分钟…");
   try{
-    const ref = await readReferenceFile(quizState.file);
-    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${spec}。${quizState.extra ? "补充要求：" + quizState.extra + "。" : ""}输出 Markdown，按题型分节，每题标注依据来源。科目：${subject}。` +
+    const ref = await readReferenceFile(quizState.file, msg => setStatus(msg));
+    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${spec}。${quizState.extra ? "补充要求：" + quizState.extra + "。" : ""}输出 Markdown，按题型分节，每题标注依据来源。科目：${subject}。` +
       (list.length ? `\n\n知识点条目：\n` + list.map(e => `- ${e.chapter} / ${e.title}：${e.content}${e.pitfalls ? " 易错点：" + e.pitfalls : ""}`).join("\n") : "") +
       (ref ? `\n\n参考资料（节选）：\n${ref.slice(0, 24000)}` : "");
     const ctrl = new AbortController();
