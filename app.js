@@ -1024,15 +1024,17 @@ function quizSpecText(){
 function renderQuiz(){
   const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
   const names = [...subjects().keys()];
-  if(!names.includes(quizState.subject)) quizState.subject = names[0] || "";
+  if(!quizState.subject) quizState.subject = names[0] || "";
+  const subjectCount = entries.filter(e => e.subject === quizState.subject).length;
   const total = quizState.types.filter(t => t.on).reduce((n,t) => n + (Number(t.count)||0), 0);
   $("#main").innerHTML = `
     <div class="breadcrumb"><button data-home="1">首页</button> / <span>AI 出题</span></div>
     <h1>AI 自动出题（合一版）</h1>
     <div class="stats">以库里条目为依据出题；上传参考资料后以资料为准。资料只在本地解析，只发给你自己配置的 AI 接口。扫描版 PDF 无法解析文字。生成后自动存入题库。</div>
     <div class="quiz-form">
-      <label>科目
-        <select id="quizSubject">${names.map(s => `<option ${s===quizState.subject?"selected":""}>${esc(s)}</option>`).join("")}</select>
+      <label>科目（可选择已有科目，也可输入新科目）
+        <input id="quizSubject" type="text" list="subjectList" placeholder="如：会计（已有科目可直接选，新科目直接输入）" value="${esc(quizState.subject)}">
+        <span class="hint">${subjectCount ? `库里有 ${subjectCount} 条「${esc(quizState.subject)}」条目，将以条目为依据出题` : `「${esc(quizState.subject)}」是新科目，库里暂无条目，请上传参考资料，以资料为准出题`}</span>
       </label>
       <label>参考资料（可选，PDF / TXT / Markdown）
         <input id="quizFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf">
@@ -1060,7 +1062,8 @@ function renderQuiz(){
       </div>
       ${quizState.output ? `<div class="quiz-output">${mdHtml(quizState.output)}</div>` : ""}
     </div>`;
-  $("#quizSubject").addEventListener("change", e => { quizState.subject = e.target.value; });
+  $("#quizSubject").addEventListener("input", e => { quizState.subject = e.target.value; });
+  $("#quizSubject").addEventListener("change", e => { quizState.subject = e.target.value.trim(); renderQuiz(); });
   $("#quizFile").addEventListener("change", e => {
     quizState.file = e.target.files[0] || null;
     quizState.fileName = quizState.file ? quizState.file.name : "";
@@ -1090,9 +1093,12 @@ async function generateQuiz(){
   if(!settings.base || !settings.model || (!settings.key && !/localhost|127\.0\.0\.1/.test(settings.base))){
     setStatus("还没有配置 AI 接口，请先在设置里填免费密钥。", true); return;
   }
-  const subject = quizState.subject;
+  const subject = quizState.subject.trim();
+  if(!subject){ setStatus("请先选择或输入科目。", true); return; }
   const list = entries.filter(e => e.subject === subject);
-  if(!list.length){ setStatus("该科目还没有条目。", true); return; }
+  if(!list.length && !quizState.file){
+    setStatus("「" + subject + "」在库里还没有条目，请上传参考资料再出题，或换一个已有科目。", true); return;
+  }
   const spec = quizSpecText();
   if(!spec){ setStatus("请至少勾选一种题型。", true); return; }
   const submitBtn = $("#quizSubmit");
@@ -1100,8 +1106,8 @@ async function generateQuiz(){
   setStatus("正在解析资料并出题，题量大时可能需要一两分钟…");
   try{
     const ref = await readReferenceFile(quizState.file);
-    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${spec}。${quizState.extra ? "补充要求：" + quizState.extra + "。" : ""}输出 Markdown，按题型分节，每题标注依据来源。\n\n知识点条目：\n` +
-      list.map(e => `- ${e.chapter} / ${e.title}：${e.content}${e.pitfalls ? " 易错点：" + e.pitfalls : ""}`).join("\n") +
+    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${spec}。${quizState.extra ? "补充要求：" + quizState.extra + "。" : ""}输出 Markdown，按题型分节，每题标注依据来源。科目：${subject}。` +
+      (list.length ? `\n\n知识点条目：\n` + list.map(e => `- ${e.chapter} / ${e.title}：${e.content}${e.pitfalls ? " 易错点：" + e.pitfalls : ""}`).join("\n") : "") +
       (ref ? `\n\n参考资料（节选）：\n${ref.slice(0, 24000)}` : "");
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 180000);
