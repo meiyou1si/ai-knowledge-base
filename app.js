@@ -185,7 +185,35 @@ function loadQuizBank(){
   try{ const list = JSON.parse(localStorage.getItem(LS_QUIZ_BANK)); return Array.isArray(list) ? list : []; }
   catch(e){ return []; }
 }
-function saveQuizBank(){ localStorage.setItem(LS_QUIZ_BANK, JSON.stringify(quizBank)); }
+function idbKv(mode, fn){
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("akb-db", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("kv");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("kv", mode);
+      const req = fn(tx.objectStore("kv"));
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    };
+  });
+}
+function saveQuizBank(){
+  idbKv("readwrite", st => st.put(quizBank, "quizBank")).catch(() => {});
+  try{ localStorage.setItem(LS_QUIZ_BANK, JSON.stringify(quizBank)); }
+  catch(e){ localStorage.removeItem(LS_QUIZ_BANK); /* 空间不足时只存 IndexedDB，把 localStorage 留给条目 */ }
+}
+async function loadQuizBankFromIdb(){
+  try{
+    const list = await idbKv("readonly", st => st.get("quizBank"));
+    if(Array.isArray(list) && list.length){
+      const ids = new Set(quizBank.map(q => q.id));
+      quizBank = [...quizBank, ...list.filter(q => !ids.has(q.id))]
+        .sort((a,b) => String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+      if(view.type === "quizBank") render();
+    } else if(quizBank.length) saveQuizBank(); /* 首次迁移 */
+  }catch(e){/* IndexedDB 不可用时继续用 localStorage */}
+}
 
 function subjects(){
   const map = new Map();
@@ -236,8 +264,10 @@ function renderHome(){
   const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
   const map = subjects();
   const stars = entries.filter(e => e.tag === "star").length;
+  const weak = entries.filter(e => e.mastery === "weak").length;
+  const unverified = entries.filter(e => !e.verified).length;
   let html = `<h1>科目总览</h1>
-    <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目</div>`;
+    <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目${weak ? ` · 还不熟 ${weak}` : ""}${unverified ? ` · 待核实 ${unverified}` : ""}</div>`;
   if(!entries.length) html += `<div class="empty">还没有知识点。点一个示例问题开始，或「新增条目」手动添加。
     <div class="row" style="justify-content:center">
       ${["什么是租赁负债？","协方差和相关系数有什么区别？","矛盾的普遍性与特殊性怎么理解？"].map(q =>
@@ -284,12 +314,12 @@ function entryHtml(e){
   return `<article class="entry" id="entry-${e.id}">
     <h3>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</h3>
     <div class="meta">${esc(e.subject)} / ${esc(e.chapter)}${e.source ? " · 来源：" + esc(e.source) : ""}${/^https?:\/\//.test(e.sourceUrl || "") ? ` · <a href="${esc(e.sourceUrl)}" target="_blank" rel="noopener">打开来源 ↗</a>` : ""}
-      <span class="verify-badge ${e.verified ? "ok" : ""}">${e.verified ? "已核实" : "待核实"}</span></div>
+      <span class="verify-badge ${e.verified ? "ok" : ""}">${e.verified ? "已核实" : "待核实"}</span>${e.mastery === "weak" ? `<span class="verify-badge weak">还不熟</span>` : e.mastery === "known" ? `<span class="verify-badge ok">已掌握</span>` : ""}</div>
     <p>${esc(e.content)}</p>
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
     ${relatedHtml(e)}
-    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}</div>
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}<button data-mastery="${e.id}" data-level="weak">${e.mastery === "weak" ? "取消不熟" : "标记不熟"}</button><button data-mastery="${e.id}" data-level="known">${e.mastery === "known" ? "取消掌握" : "标记已掌握"}</button></div>
     <div class="history-panel" id="history-${e.id}" hidden>
       ${(e.versions || []).map((v, vi) => `
       <div class="history-item">
@@ -307,6 +337,12 @@ function subjectColor(name){
   let h = 0; for(const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
   return SUBJECT_COLORS[h % SUBJECT_COLORS.length];
 }
+function matchFilter(e){
+  if(tagFilter === "all") return true;
+  if(tagFilter === "weak") return e.mastery === "weak";
+  if(tagFilter === "unverified") return !e.verified;
+  return e.tag === tagFilter;
+}
 function renderSubject(subject){
   const chapters = subjects().get(subject);
   if(!chapters){ view = {type:"home"}; renderHome(); return; }
@@ -316,11 +352,11 @@ function renderSubject(subject){
     <h1>${esc(subject)}</h1>
     <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
     <div class="filter-bar">
-      ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"]].map(([v,t]) =>
+      ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"],["weak","还不熟"],["unverified","待核实"]].map(([v,t]) =>
         `<button class="btn ${tagFilter===v?"on":""}" data-filter="${v}">${t}</button>`).join("")}
     </div>`;
   for(const [ch, list] of chapters){
-    const shown = list.filter(e => tagFilter === "all" || e.tag === tagFilter);
+    const shown = list.filter(e => matchFilter(e));
     if(!shown.length) continue;
     html += `<h2 class="chapter-title" id="chapter-${esc(ch)}" data-chapter="${esc(ch)}">${esc(ch)}</h2>`;
     html += shown.map(entryHtml).join("");
@@ -329,7 +365,7 @@ function renderSubject(subject){
   const toc = $("#toc");
   if(toc) toc.innerHTML = `<div class="toc-title">本页目录</div>` + [...chapters.entries()].map(([ch, list]) =>
     `<button class="toc-chapter ${currentChapter===ch ? "current":""}" data-toc-chapter="${esc(ch)}">${esc(ch)}</button>` +
-    list.filter(e => tagFilter === "all" || e.tag === tagFilter)
+    list.filter(e => matchFilter(e))
       .map(e => `<button class="toc-entry" data-toc-entry="${e.id}">${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</button>`).join("")
   ).join("");
   if(toc) toc.hidden = all.length <= 10; /* 条目少时右侧目录与左侧重复，超过10条才显示 */
@@ -432,6 +468,18 @@ function titlesSimilar(a, b){
   /* 一方包含另一方且长度差小，视为同一知识点 */
   return shorter >= 4 && Math.abs(x.length - y.length) <= 3 && (x.includes(y) || y.includes(x));
 }
+function contentSimilarity(a, b){
+  /* 中文二元组 Dice 系数：标题不同但内容讲同一件事时也能判重 */
+  const grams = t => {
+    const x = normalizeTitle(t), set = new Set();
+    for(let i = 0; i + 1 < x.length; i++) set.add(x.slice(i, i + 2));
+    return set;
+  };
+  const A = grams(a), B = grams(b);
+  if(!A.size || !B.size) return 0;
+  let hit = 0; for(const g of A) if(B.has(g)) hit++;
+  return 2 * hit / (A.size + B.size);
+}
 function snapshotVersion(old, next){
   /* 内容有变化时把旧版存入版本历史（最多 10 版，最新在前） */
   if(old.content === next.content && (old.pitfalls||"") === (next.pitfalls||"") &&
@@ -443,8 +491,11 @@ function snapshotVersion(old, next){
 }
 function upsertEntry(data){
   const entry = {...data, verified:data.verified === true};
-  const i = entries.findIndex(e =>
+  let i = entries.findIndex(e =>
     normalizeTitle(e.subject) === normalizeTitle(entry.subject) && titlesSimilar(e.title, entry.title));
+  if(i < 0) i = entries.findIndex(e =>
+    normalizeTitle(e.subject) === normalizeTitle(entry.subject) &&
+    contentSimilarity(e.title + e.content, entry.title + entry.content) >= 0.72);
   if(i >= 0){
     const versions = snapshotVersion(entries[i], entry);
     entries[i] = {...entries[i], ...entry, versions, updatedAt:Date.now()};
@@ -706,6 +757,12 @@ document.addEventListener("click", ev => {
   if(open){ openSubject(open.dataset.openSubject); return; }
   const filter = t.closest("[data-filter]");
   if(filter){ tagFilter = filter.dataset.filter; renderSubject(view.subject); return; }
+  const mastery = t.closest("[data-mastery]");
+  if(mastery){
+    const e = entries.find(x => x.id === mastery.dataset.mastery);
+    if(e){ e.mastery = e.mastery === mastery.dataset.level ? "" : mastery.dataset.level; saveEntries(); render(); }
+    return;
+  }
   const hist = t.closest("[data-history]");
   if(hist){
     const panel = document.getElementById("history-" + hist.dataset.history);
@@ -1345,6 +1402,7 @@ $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 render();
+loadQuizBankFromIdb();
 if(location.hash.startsWith("#entry-")){
   const e = entries.find(x => x.id === location.hash.slice(7));
   if(e) openSubject(e.subject, e.chapter, e.id);

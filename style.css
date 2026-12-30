@@ -227,3 +227,4 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
 .history-item{padding:8px 0;border-bottom:1px solid var(--border)}
 .history-item:last-child{border-bottom:none}
 .history-item p{margin:4px 0}
+.verify-badge.weak{background:#fef3c7;color:#92400e}
