@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Knowledge Base · AI 知识点总结库</title>
-<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="style.css?v=34">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <!-- KaTeX：公式教科书排版。CDN 不可用时自动降级为纯文本公式，不乱码。 -->
@@ -89,6 +89,15 @@
         <option value="explicit">只存明说：问题里写「存 / 记一下 / 入库」才入库</option>
       </select>
     </label>
+    <div class="settings-section" id="desktopConnect" hidden>
+      <h3>关联你惯用的 AI</h3>
+      <p class="hint">点一下自动配好。之后在 Codex / Claude 里问知识点，会自动总结进这个知识库，打开客户端即可看到。</p>
+      <div class="row">
+        <button id="connectCodex" class="btn">关联 Codex</button>
+        <button id="connectClaude" class="btn">关联 Claude Desktop</button>
+      </div>
+      <div id="connectStatus" class="ask-status"></div>
+    </div>
     <div class="settings-section">
       <h3>GitHub 同步（可选）</h3>
       <p class="hint">把条目存到你自己的 GitHub 仓库文件里，换设备时拉取合并。导出的 JSON / Markdown 只含条目，不含设置和令牌。</p>
@@ -167,6 +176,6 @@
   <button id="mNavQuiz">AI 出题</button>
   <button id="mNavAsk">向 AI 提问</button>
 </nav>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 </body>
 </html>

@@ -152,10 +152,26 @@ async function initLocalMode(){
     quizBank = Array.isArray(data.quizBank) ? data.quizBank : [];
     localMode = true;
     const badge = document.createElement("div");
-    badge.textContent = "本地模式 · 与 MCP 共用数据文件";
+    badge.textContent = window.akbDesktop ? "客户端模式 · 数据在本机" : "本地模式 · 与 MCP 共用数据文件";
     badge.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:60;font-size:12px;padding:4px 10px;border-radius:999px;background:var(--surface,#fff);border:1px solid var(--border,#ddd);color:var(--muted,#666)";
     document.body.appendChild(badge);
     render();
+    /* 外部 AI（Codex/Claude 经 MCP）入库后自动刷新，无需手动重开 */
+    let lastSnapshot = JSON.stringify({entries, quizBank});
+    setInterval(async () => {
+      if(!$("#entryPanel").hidden) return; /* 正在编辑时不打扰 */
+      try{
+        const rr = await fetch("/api/data", {cache:"no-store"});
+        if(!rr.ok) return;
+        const dd = await rr.json();
+        const snap = JSON.stringify({entries:dd.entries, quizBank:dd.quizBank || []});
+        if(snap !== lastSnapshot){
+          lastSnapshot = snap;
+          entries = dd.entries; quizBank = dd.quizBank || [];
+          render();
+        }
+      }catch(e){}
+    }, 4000);
   }catch(e){/* 不是本地服务器，照旧用浏览器存储 */}
 }
 let settings = loadSettings();
@@ -1652,6 +1668,16 @@ applyTheme(localStorage.getItem(LS_THEME) ||
 $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
+if(window.akbDesktop){
+  $("#desktopConnect").hidden = false;
+  const bindConnect = (id, fn) => $(id).addEventListener("click", async () => {
+    $("#connectStatus").textContent = "正在关联…";
+    try{ $("#connectStatus").textContent = await fn(); }
+    catch(e){ $("#connectStatus").textContent = "关联失败：" + e.message; }
+  });
+  bindConnect("#connectCodex", () => window.akbDesktop.connectCodex());
+  bindConnect("#connectClaude", () => window.akbDesktop.connectClaude());
+}
 render();
 initLocalMode().then(() => {
   loadQuizBankFromIdb();
