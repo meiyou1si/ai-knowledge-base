@@ -976,17 +976,27 @@ $("#quizSubmit")?.addEventListener("click", async () => {
   const subject = $("#quizSubject").value;
   const list = entries.filter(e => e.subject === subject);
   if(!list.length){ status.className = "ask-status err"; status.textContent = "该科目还没有条目。"; return; }
-  $("#quizSubmit").disabled = true; status.textContent = "正在解析资料并出题…";
+  const submitBtn = $("#quizSubmit");
+  submitBtn.disabled = true; submitBtn.textContent = "生成中…";
+  status.textContent = "正在解析资料并出题，题量大时可能需要一两分钟…";
   try{
     const ref = await readReferenceFile($("#quizFile").files[0]);
     const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${$("#quizSpec").value}。输出 Markdown，每题标注依据来源。\n\n知识点条目：\n` +
       list.map(e => `- ${e.chapter} / ${e.title}：${e.content}${e.pitfalls ? " 易错点：" + e.pitfalls : ""}`).join("\n") +
       (ref ? `\n\n参考资料（节选）：\n${ref.slice(0, 24000)}` : "");
-    const resp = await fetch(settings.base.replace(/\/$/, "") + "/chat/completions", {
-      method:"POST",
-      headers:{"Content-Type":"application/json", ...(settings.key ? {Authorization:"Bearer " + settings.key} : {})},
-      body:JSON.stringify({model:settings.model, temperature:0.4, messages:[{role:"user", content:prompt}]})
-    });
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 180000);
+    let resp;
+    try{
+      resp = await fetch(settings.base.replace(/\/$/, "") + "/chat/completions", {
+        method:"POST", signal:ctrl.signal,
+        headers:{"Content-Type":"application/json", ...(settings.key ? {Authorization:"Bearer " + settings.key} : {})},
+        body:JSON.stringify({model:settings.model, temperature:0.4, messages:[{role:"user", content:prompt}]})
+      });
+    }catch(e){
+      if(e.name === "AbortError") throw new Error("请求超时（3 分钟无响应），请减少题量或稍后重试");
+      throw new Error("连不上 AI 接口，请检查网络、接口地址和密钥（" + e.message + "）");
+    }finally{ clearTimeout(timer); }
     if(!resp.ok) throw new Error(`接口返回 ${resp.status}：${(await resp.text()).slice(0,200)}`);
     const data = await resp.json();
     $("#quizOutput").value = data.choices?.[0]?.message?.content || "";
@@ -994,7 +1004,7 @@ $("#quizSubmit")?.addEventListener("click", async () => {
     status.textContent = "生成完成，可复制或下载 Markdown。题目由 AI 生成，请核对答案。";
   }catch(err){
     status.className = "ask-status err"; status.textContent = "出题失败：" + err.message;
-  }finally{ $("#quizSubmit").disabled = false; }
+  }finally{ submitBtn.disabled = false; submitBtn.textContent = "生成练习题"; }
 });
 
 /* 主题 */
