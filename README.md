@@ -15,11 +15,15 @@
 
 不想在工具之间倒数据，就用桌面客户端：聊天提问和知识库在同一个应用里，问完自动总结入库，打开就是库。
 
-1. 到 [Releases](https://github.com/meiyou1si/ai-knowledge-base/releases) 下载 Windows 安装包，双击安装（未签名，Windows 弹「未知发布者」时点「更多信息 → 仍要运行」）。
+1. 到 [Releases](https://github.com/meiyou1si/ai-knowledge-base/releases) 下载 Windows 安装包（Tauri 版仅约 1.7MB），双击安装（未签名，Windows 弹「未知发布者」时点「更多信息 → 仍要运行」）。客户端启动时会自动检查新版本。
 2. 打开客户端，在设置里填一次自己的 AI 密钥（硅基流动等免费模型即可），之后在客户端里提问、复习、出题。
 3. 想用自己惯用的 AI：在设置里点「关联 Codex」或「关联 Claude Desktop」，自动配好。之后在那边问知识点会自动进库，打开客户端即可看到，不用改配置文件。
 
-数据存在本机用户目录，不上传任何服务器。网页版保留为在线演示和手机端入口。
+数据存在本机用户目录，不上传任何服务器。网页版保留为在线演示和手机端入口（手机打开链接添加到主屏幕即可当 App 用，填密钥提问入库；与电脑端数据同步见「数据与同步」）。
+
+## 浏览器插件（在网页版 AI 里一键存入）
+
+大多数人用网页版 AI 提问。装上本仓库 `extension/` 插件后，ChatGPT、DeepSeek、Kimi、豆包、通义千问、腾讯元宝、Gemini 网页右下角会出现「存入知识库」按钮：问完点一下，问答进入本机客户端的「待整理」科目（选中文字再点则只存选中内容）。内容只发往本机客户端，不经过任何服务器。安装方法见 [extension/README.md](extension/README.md)。
 
 ## 效果清单
 
@@ -37,7 +41,7 @@
 - **三档入库模式**：全自动（默认，入库通知可撤销）/ 先问再存 / 只存明说
 - 口语化提问入库时自动整理为规范书面语言（教材式表述）
 - **AI 出题页 + 题库**：独立出题页面，题型多选、每种题型单独填题量，可上传参考资料（PDF 含扫描版 OCR、Word、PPT、TXT、Markdown）为依据生成「题目+解析」练习题，生成后自动存入题库，可查看、下载、删除
-- 深浅色切换；条目可新增/编辑/删除，可新建科目和章节
+- 深浅色切换；条目可新增/编辑/删除，可新建科目和章节，科目可整体删除
 - 知识点存浏览器 localStorage、题库存 IndexedDB（空间大得多），支持导出/导入 JSON（含题库）、导出 Markdown；GitHub 同步时知识点与题库分两个文件同步，可开启自动同步（变化后约 8 秒自动推送）
 - 自带备考模板示例数据：会计、考研政治、数学、计算机常识共 17 条（`data/sample.json`）
 
@@ -245,6 +249,9 @@ AI 总结入库时遵守 `rules/RULES.md`，核心几条：
 ├── skill/
 │   ├── SKILL.md          # 技能包（供 agent 使用，含安装方法）
 │   └── scripts/add-entry.mjs  # 条目写入脚本（无依赖，自动查重合并）
+├── extension/          # 浏览器插件：网页版 AI 一键存入知识库
+├── src-tauri/          # Tauri 桌面客户端（单程序含 MCP 模式）
+├── desktop/            # Electron 桌面客户端（旧版，包较大）
 ├── mcp-server/           # MCP 接口（Node.js，含 package.json）
 ├── serve.mjs             # 本地服务器：网页与 MCP 共用 data/entries.json（npm start）
 ├── package.json          # 根配置（npm start 起本地服务器，npm run mcp 启 MCP）
