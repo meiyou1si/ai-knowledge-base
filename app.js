@@ -214,6 +214,7 @@ function renderDir(){
 }
 
 function renderHome(){
+  $("#toc").hidden = true;
   const map = subjects();
   const stars = entries.filter(e => e.tag === "star").length;
   let html = `<h1>科目总览</h1>
@@ -269,6 +270,13 @@ function renderSubject(subject){
     html += shown.map(entryHtml).join("");
   }
   $("#main").innerHTML = html;
+  const toc = $("#toc");
+  toc.innerHTML = `<div class="toc-title">本页目录</div>` + [...chapters.entries()].map(([ch, list]) =>
+    `<button class="toc-chapter ${currentChapter===ch ? "current":""}" data-toc-chapter="${esc(ch)}">${esc(ch)}</button>` +
+    list.filter(e => tagFilter === "all" || e.tag === tagFilter)
+      .map(e => `<button class="toc-entry" data-toc-entry="${e.id}">${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</button>`).join("")
+  ).join("");
+  toc.hidden = false;
   observeChapters();
 }
 
@@ -546,6 +554,14 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const tocCh = t.closest("[data-toc-chapter]");
+  if(tocCh && view.type === "subject"){ openSubject(view.subject, tocCh.dataset.tocChapter); return; }
+  const tocEn = t.closest("[data-toc-entry]");
+  if(tocEn && view.type === "subject"){
+    const e = entries.find(x => x.id === tocEn.dataset.tocEntry);
+    if(e) openSubject(e.subject, e.chapter, e.id);
+    return;
+  }
   const open = t.closest("[data-open-subject]");
   if(open){ openSubject(open.dataset.openSubject); return; }
   const filter = t.closest("[data-filter]");
@@ -838,6 +854,11 @@ applyTheme(localStorage.getItem(LS_THEME) ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+window.addEventListener("scroll", () => {
+  const max = document.documentElement.scrollHeight - innerHeight;
+  $("#readProgress").style.width = (max > 0 ? Math.min(window.scrollY / max, 1) * 100 : 0) + "%";
+}, {passive:true});
 
 render();
 if(!localStorage.getItem(LS_ONBOARDED)) $("#onboardPanel").hidden = false;
