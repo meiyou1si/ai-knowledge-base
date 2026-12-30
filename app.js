@@ -129,6 +129,7 @@ let view = {type:"home"};           // {type:"home"} | {type:"subject", subject}
 let tagFilter = "all";              // all | star | plus
 let expanded = new Set();           // 目录中展开的科目
 let currentChapter = null;
+let manualJumpUntil = 0; /* 手动跳转后短暂锁定当前章节，避免滚动监听覆盖 */
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -275,6 +276,7 @@ let chapterObserver = null;
 function observeChapters(){
   if(chapterObserver) chapterObserver.disconnect();
   chapterObserver = new IntersectionObserver(es => {
+    if(Date.now() < manualJumpUntil) return;
     for(const en of es) if(en.isIntersecting){
       currentChapter = en.target.dataset.chapter;
       renderDir();
@@ -287,7 +289,7 @@ function openSubject(subject, chapter, entryId){
   view = {type:"subject", subject};
   expanded.add(subject);
   tagFilter = "all";
-  if(chapter) currentChapter = chapter;
+  if(chapter){ currentChapter = chapter; manualJumpUntil = Date.now() + 1500; }
   render();
   closeDrawer();
   requestAnimationFrame(() => {
