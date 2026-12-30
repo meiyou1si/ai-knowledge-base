@@ -142,3 +142,16 @@ label.checkbox input{width:auto;margin:0}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .toc-chapter:hover,.toc-entry:hover{background:var(--soft)}
 @media (max-width:1020px){.toc{display:none}}
+
+/* 第二批：相关条目/最近更新/搜索分组/面包屑 */
+.related{margin-top:10px;font-size:13px;color:var(--muted)}
+.related-link{color:var(--accent);padding:2px 6px;border:1px solid var(--border);border-radius:999px;margin:2px 4px 2px 0;font-size:12.5px}
+.related-link:hover{background:var(--soft)}
+.home-h2{font-size:17px;margin:26px 0 6px}
+.recent-row{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--border)}
+.recent-row:hover{background:var(--soft)}
+.recent-row .meta{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.breadcrumb{color:var(--muted);font-size:13px;margin-bottom:8px}
+.breadcrumb button{color:var(--accent);padding:0}
+.search-group{padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--muted)}
+.search-item.active{background:var(--soft)}

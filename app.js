@@ -220,6 +220,15 @@ function renderHome(){
   let html = `<h1>科目总览</h1>
     <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目</div>`;
   if(!entries.length) html += `<div class="empty">还没有知识点。点右上角「向 AI 提问」，或「新增条目」手动添加。</div>`;
+  const recent = [...entries].sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 5);
+  if(recent.length){
+    html += `<h2 class="home-h2">最近更新</h2>` + recent.map(e =>
+      `<button class="recent-row" data-related="${e.id}">
+        <span>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</span>
+        <span class="meta">${esc(e.subject)} / ${esc(e.chapter)}</span>
+      </button>`).join("");
+  }
+  html += `<h2 class="home-h2">全部科目</h2>`;
   for(const [subject, chapters] of map){
     const list = [...chapters.values()].flat();
     const s = list.filter(e => e.tag === "star").length;
@@ -241,6 +250,13 @@ function formulaHtml(f){
   return `<div class="formula"><span class="formula-plain">${esc(f)}</span></div>`;
 }
 
+function relatedHtml(e){
+  const rel = entries.filter(x => x.id !== e.id &&
+    (x.subject === e.subject && x.chapter === e.chapter)).slice(0, 3);
+  if(!rel.length) return "";
+  return `<div class="related">相关条目：` + rel.map(x =>
+    `<button class="related-link" data-related="${x.id}">${x.tag === "star" ? "★" : "☆"} ${esc(x.title)}</button>`).join("") + `</div>`;
+}
 function entryHtml(e){
   return `<article class="entry" id="entry-${e.id}">
     <h3>${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</h3>
@@ -249,6 +265,7 @@ function entryHtml(e){
     <p>${esc(e.content)}</p>
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
+    ${relatedHtml(e)}
     <div class="entry-actions"><button data-edit="${e.id}">编辑</button></div>
   </article>`;
 }
@@ -257,7 +274,8 @@ function renderSubject(subject){
   const chapters = subjects().get(subject);
   if(!chapters){ view = {type:"home"}; renderHome(); return; }
   const all = [...chapters.values()].flat();
-  let html = `<h1>${esc(subject)}</h1>
+  let html = `<div class="breadcrumb"><button data-home="1">首页</button> / ${esc(subject)}${currentChapter ? " / " + esc(currentChapter) : ""}</div>
+    <h1>${esc(subject)}</h1>
     <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
     <div class="filter-bar">
       ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"]].map(([v,t]) =>
@@ -332,13 +350,18 @@ function doSearch(q){
   if(!q){ box.hidden = true; return; }
   const hits = entries.filter(e =>
     (e.title + e.content + e.subject + e.chapter).toLowerCase().includes(q.toLowerCase())).slice(0, 12);
-  box.innerHTML = hits.length ? hits.map(e =>
-    `<div class="search-item" data-hit="${e.id}">
-       <div class="path">${esc(e.subject)} / ${esc(e.chapter)} ${e.tag === "star" ? "★" : "☆"}</div>
-       <div>${highlight(e.title, q)}</div>
-       <div class="preview">${esc(e.content)}</div>
-     </div>`).join("")
-    : `<div class="search-item">没有找到相关知识点</div>`;
+  if(hits.length){
+    const groups = new Map();
+    for(const e of hits){ if(!groups.has(e.subject)) groups.set(e.subject, []); groups.get(e.subject).push(e); }
+    box.innerHTML = [...groups.entries()].map(([subject, list]) =>
+      `<div class="search-group">${esc(subject)}</div>` + list.map(e =>
+        `<div class="search-item" data-hit="${e.id}">
+           <div class="path">${esc(e.chapter)} ${e.tag === "star" ? "★" : "☆"}</div>
+           <div>${highlight(e.title, q)}</div>
+           <div class="preview">${esc(e.content)}</div>
+         </div>`).join("")
+    ).join("");
+  } else box.innerHTML = `<div class="search-item">没有找到相关知识点</div>`;
   box.hidden = false;
 }
 
@@ -554,6 +577,12 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const rel = t.closest("[data-related]");
+  if(rel){
+    const e = entries.find(x => x.id === rel.dataset.related);
+    if(e) openSubject(e.subject, e.chapter, e.id);
+    return;
+  }
   const tocCh = t.closest("[data-toc-chapter]");
   if(tocCh && view.type === "subject"){ openSubject(view.subject, tocCh.dataset.tocChapter); return; }
   const tocEn = t.closest("[data-toc-entry]");
@@ -620,7 +649,19 @@ $("#drawerBtn").addEventListener("click", () => { $("#sidebar").classList.add("o
 $("#drawerClose").addEventListener("click", closeDrawer);
 $("#drawerMask").addEventListener("click", closeDrawer);
 $("#searchInput").addEventListener("input", e => doSearch(e.target.value));
-$("#searchInput").addEventListener("keydown", e => { if(e.key === "Escape") $("#searchResults").hidden = true; });
+$("#searchInput").addEventListener("keydown", e => {
+  const box = $("#searchResults");
+  if(e.key === "Escape"){ box.hidden = true; return; }
+  const items = [...box.querySelectorAll("[data-hit]")];
+  if(!items.length || box.hidden) return;
+  let i = items.findIndex(el => el.classList.contains("active"));
+  if(e.key === "ArrowDown"){ e.preventDefault(); i = Math.min(i + 1, items.length - 1); }
+  else if(e.key === "ArrowUp"){ e.preventDefault(); i = Math.max(i - 1, 0); }
+  else if(e.key === "Enter" && i >= 0){ e.preventDefault(); items[i].click(); return; }
+  else return;
+  items.forEach((el, j) => el.classList.toggle("active", j === i));
+  items[i].scrollIntoView({block:"nearest"});
+});
 document.addEventListener("keydown", e => {
   if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); $("#searchInput").focus(); }
 });
