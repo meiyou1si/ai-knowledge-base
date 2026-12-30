@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Knowledge Base · AI 知识点总结库</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <!-- KaTeX：公式教科书排版。CDN 不可用时自动降级为纯文本公式，不乱码。 -->
@@ -160,26 +160,12 @@
   </div>
 </div>
 
-<div id="quizPanel" class="modal" hidden>
-  <div class="modal-card wide">
-    <div class="modal-head"><h2>AI 自动出题（合一版）</h2><button class="icon-btn" data-close="quizPanel">✕</button></div>
-    <p class="hint">以库里条目为依据出题；上传参考资料（PDF / TXT / Markdown）后以资料为准。资料只在本地解析，只发给你自己配置的 AI 接口。扫描版 PDF 无法解析文字。</p>
-    <label>科目<select id="quizSubject"></select></label>
-    <label>参考资料（可选）<input id="quizFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf"></label>
-    <label>题量与题型<input id="quizSpec" type="text" value="单选10、多选5、判断5、简答2"></label>
-    <div id="quizStatus" class="ask-status"></div>
-    <textarea id="quizOutput" rows="14" placeholder="生成的合一版练习题会出现在这里，可复制或下载 Markdown" hidden></textarea>
-    <div class="row end">
-      <button id="quizDownload" class="btn" hidden>下载 Markdown</button>
-      <button id="quizSubmit" class="btn primary">生成练习题</button>
-    </div>
-  </div>
-</div>
 <nav id="mobileNav" class="mobile-nav">
   <button id="mNavDir">目录</button>
   <button id="mNavSearch">搜索</button>
+  <button id="mNavQuiz">AI 出题</button>
   <button id="mNavAsk">向 AI 提问</button>
 </nav>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

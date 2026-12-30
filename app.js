@@ -8,6 +8,7 @@ const LS_SETTINGS = "akb_settings_v1";
 const LS_THEME = "akb_theme";
 const LS_ONBOARDED = "akb_onboarded";
 const LS_SAMPLE_VERSION = "akb_sample_version";
+const LS_QUIZ_BANK = "akb_quiz_bank_v1";
 const SAMPLE_VERSION = 2;
 const OLD_SAMPLE_TITLES = ["函数的定义","单调性判断","期望与方差","内存与硬盘的区别","HTTP 与 HTTPS","借贷记账法","资产负债表与利润表的区别","存货发出计价方法","矛盾的普遍性与特殊性","实事求是思想路线","社会主义核心价值观"];
 
@@ -125,7 +126,11 @@ answer 字段：给用户看的回答，先给结论、简洁明了；should_sto
 
 let entries = loadEntries();
 let settings = loadSettings();
-let view = {type:"home"};           // {type:"home"} | {type:"subject", subject}
+let view = {type:"home"};           // {type:"home"} | {type:"subject", subject} | {type:"quiz"} | {type:"bank"} | {type:"bankDetail", id}
+let quizBank = loadQuizBank();
+let quizState = {subject:"", extra:"", file:null, fileName:"", status:"", statusErr:false, output:"", lastSavedId:"",
+  types:[["单选题",10,true],["多选题",5,true],["判断题",5,true],["简答题",2,true],["计算题",2,false],["综合题",1,false],["论述题",1,false],["案例分析题",1,false]]
+    .map(([name,count,on]) => ({name,count,on}))};
 let tagFilter = "all";              // all | star | plus
 let expanded = new Set();           // 目录中展开的科目
 let currentChapter = null;
@@ -176,6 +181,11 @@ function loadSettings(){
   };
 }
 function saveSettings(){ localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); }
+function loadQuizBank(){
+  try{ const list = JSON.parse(localStorage.getItem(LS_QUIZ_BANK)); return Array.isArray(list) ? list : []; }
+  catch(e){ return []; }
+}
+function saveQuizBank(){ localStorage.setItem(LS_QUIZ_BANK, JSON.stringify(quizBank)); }
 
 function subjects(){
   const map = new Map();
@@ -191,13 +201,19 @@ function subjects(){
 /* ---------- 渲染 ---------- */
 function render(){
   renderDir();
-  if(view.type === "home") renderHome(); else renderSubject(view.subject);
+  if(view.type === "home") renderHome();
+  else if(view.type === "quiz") renderQuiz();
+  else if(view.type === "bank") renderBank();
+  else if(view.type === "bankDetail") renderBankDetail(view.id);
+  else renderSubject(view.subject);
   $("#subjectList").innerHTML = [...subjects().keys()].map(s => `<option value="${esc(s)}">`).join("");
 }
 
 function renderDir(){
   const map = subjects();
-  let html = `<button class="dir-subject-row" data-home="1">首页总览<span class="count">${entries.length} 条</span></button>`;
+  let html = `<button class="dir-subject-row" data-home="1">首页总览<span class="count">${entries.length} 条</span></button>
+    <button class="dir-subject-row ${view.type==="quiz"?"current":""}" data-open-quiz="1">AI 出题</button>
+    <button class="dir-subject-row ${view.type==="bank"||view.type==="bankDetail"?"current":""}" data-open-bank="1">题库<span class="count">${quizBank.length} 套</span></button>`;
   for(const [subject, chapters] of map){
     const total = [...chapters.values()].reduce((n, a) => n + a.length, 0);
     const open = expanded.has(subject);
@@ -589,6 +605,32 @@ document.addEventListener("click", ev => {
     renderDir(); return;
   }
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
+  if(t.closest("[data-open-quiz]")){ openQuiz(); return; }
+  if(t.closest("[data-open-bank]")){ openBank(); return; }
+  const bankOpen = t.closest("[data-bank-open]");
+  if(bankOpen){ view = {type:"bankDetail", id:bankOpen.dataset.bankOpen}; render(); window.scrollTo({top:0}); return; }
+  const bankDl = t.closest("[data-bank-download]");
+  if(bankDl){
+    const q = quizBank.find(x => x.id === bankDl.dataset.bankDownload);
+    if(q) download(q.title.replace(/[\\/:*?"<>|]/g,"") + ".md", q.content, "text/markdown");
+    return;
+  }
+  const bankCopy = t.closest("[data-bank-copy]");
+  if(bankCopy){
+    const q = quizBank.find(x => x.id === bankCopy.dataset.bankCopy);
+    if(q) navigator.clipboard?.writeText(q.content).then(()=>alert("已复制全文"),()=>{});
+    return;
+  }
+  const bankDel = t.closest("[data-bank-delete]");
+  if(bankDel){
+    const q = quizBank.find(x => x.id === bankDel.dataset.bankDelete);
+    if(q && confirm("删除「" + q.title + "」？删了找不回来。")){
+      quizBank = quizBank.filter(x => x.id !== q.id); saveQuizBank();
+      if(view.type === "bankDetail") view = {type:"bank"};
+      render();
+    }
+    return;
+  }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
   const verify = t.closest("[data-verify]");
@@ -924,6 +966,7 @@ $("#onboardSettings").addEventListener("click", () => {
 });
 $("#mNavDir")?.addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#drawerMask").hidden = false; });
 $("#mNavSearch")?.addEventListener("click", () => { window.scrollTo({top:0, behavior:"smooth"}); $("#searchInput").focus(); });
+$("#mNavQuiz")?.addEventListener("click", openQuiz);
 $("#mNavAsk")?.addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
 $("#reviewBtn")?.addEventListener("click", () => {
   if(!entries.length){ alert("还没有条目可抽查"); return; }
@@ -962,26 +1005,102 @@ async function readReferenceFile(file){
   }
   return await file.text();
 }
-$("#quizBtn")?.addEventListener("click", () => {
-  $("#quizSubject").innerHTML = [...subjects().keys()].map(s => `<option>${esc(s)}</option>`).join("");
-  $("#quizPanel").hidden = false;
-});
-$("#quizDownload")?.addEventListener("click", () =>
-  download("练习题-合一版.md", $("#quizOutput").value, "text/markdown"));
-$("#quizSubmit")?.addEventListener("click", async () => {
-  const status = $("#quizStatus"); status.className = "ask-status";
+function openQuiz(){ view = {type:"quiz"}; render(); closeDrawer(); window.scrollTo({top:0}); }
+function openBank(){ view = {type:"bank"}; render(); closeDrawer(); window.scrollTo({top:0}); }
+$("#quizBtn").addEventListener("click", openQuiz);
+
+/* 简易 Markdown 渲染（先转义再套格式，防注入） */
+function mdHtml(md){
+  return esc(md).split(/\n/).map(line => {
+    if(/^#{1,3}\s/.test(line)) return `<h3 class="md-h">${line.replace(/^#{1,3}\s*/,"")}</h3>`;
+    if(/^\s*[-*]\s/.test(line)) return `<p class="md-li">• ${line.replace(/^\s*[-*]\s*/,"")}</p>`;
+    if(!line.trim()) return "";
+    return `<p>${line}</p>`;
+  }).join("").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+}
+function quizSpecText(){
+  return quizState.types.filter(t => t.on).map(t => `${t.name}${t.count}道`).join("、");
+}
+function renderQuiz(){
+  const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
+  const names = [...subjects().keys()];
+  if(!names.includes(quizState.subject)) quizState.subject = names[0] || "";
+  const total = quizState.types.filter(t => t.on).reduce((n,t) => n + (Number(t.count)||0), 0);
+  $("#main").innerHTML = `
+    <div class="breadcrumb"><button data-home="1">首页</button> / <span>AI 出题</span></div>
+    <h1>AI 自动出题（合一版）</h1>
+    <div class="stats">以库里条目为依据出题；上传参考资料后以资料为准。资料只在本地解析，只发给你自己配置的 AI 接口。扫描版 PDF 无法解析文字。生成后自动存入题库。</div>
+    <div class="quiz-form">
+      <label>科目
+        <select id="quizSubject">${names.map(s => `<option ${s===quizState.subject?"selected":""}>${esc(s)}</option>`).join("")}</select>
+      </label>
+      <label>参考资料（可选，PDF / TXT / Markdown）
+        <input id="quizFile" type="file" accept=".pdf,.txt,.md,text/plain,application/pdf">
+        ${quizState.fileName ? `<span class="hint">已选：${esc(quizState.fileName)}</span>` : ""}
+      </label>
+      <div class="quiz-types">
+        <div class="quiz-types-head">题型与题量（可多选，勾选题型后在后面填题量）</div>
+        ${quizState.types.map((t,i) => `
+        <div class="quiz-type-row ${t.on?"on":""}">
+          <label class="quiz-type-name"><input type="checkbox" data-quiz-type="${i}" ${t.on?"checked":""}> ${t.name}</label>
+          <input type="number" min="1" max="50" step="1" value="${t.count}" data-quiz-count="${i}" ${t.on?"":"disabled"} aria-label="${t.name}题量">
+          <span class="hint">道</span>
+        </div>`).join("")}
+        <div class="hint">已选：${esc(quizSpecText() || "无")}，共 ${total} 道</div>
+      </div>
+      <label>补充要求（可选）
+        <input id="quizExtra" type="text" placeholder="如：重点考第3章、难度接近期末卷、计算题带分录" value="${esc(quizState.extra)}">
+      </label>
+      <div id="quizStatus" class="ask-status ${quizState.statusErr?"err":""}">${esc(quizState.status)}</div>
+      <div class="row">
+        <button id="quizSubmit" class="btn primary">生成练习题</button>
+        <button class="btn" data-open-bank="1">查看题库（${quizBank.length} 套）</button>
+        ${quizState.output ? `<button id="quizDownload" class="btn">下载 Markdown</button>
+        <button id="quizCopy" class="btn">复制全文</button>` : ""}
+      </div>
+      ${quizState.output ? `<div class="quiz-output">${mdHtml(quizState.output)}</div>` : ""}
+    </div>`;
+  $("#quizSubject").addEventListener("change", e => { quizState.subject = e.target.value; });
+  $("#quizFile").addEventListener("change", e => {
+    quizState.file = e.target.files[0] || null;
+    quizState.fileName = quizState.file ? quizState.file.name : "";
+    renderQuiz();
+  });
+  $("#quizExtra").addEventListener("input", e => { quizState.extra = e.target.value; });
+  document.querySelectorAll("[data-quiz-type]").forEach(cb => cb.addEventListener("change", () => {
+    quizState.types[Number(cb.dataset.quizType)].on = cb.checked; renderQuiz();
+  }));
+  document.querySelectorAll("[data-quiz-count]").forEach(inp => inp.addEventListener("change", () => {
+    const t = quizState.types[Number(inp.dataset.quizCount)];
+    t.count = Math.min(50, Math.max(1, Math.floor(Number(inp.value) || 1)));
+    renderQuiz();
+  }));
+  $("#quizSubmit").addEventListener("click", generateQuiz);
+  $("#quizDownload")?.addEventListener("click", () =>
+    download("练习题-合一版.md", quizState.output, "text/markdown"));
+  $("#quizCopy")?.addEventListener("click", () =>
+    navigator.clipboard?.writeText(quizState.output).then(()=>alert("已复制全文"),()=>{}));
+}
+async function generateQuiz(){
+  const setStatus = (msg, err) => {
+    quizState.status = msg; quizState.statusErr = !!err;
+    const el = $("#quizStatus");
+    if(el){ el.textContent = msg; el.className = "ask-status" + (err ? " err" : ""); }
+  };
   if(!settings.base || !settings.model || (!settings.key && !/localhost|127\.0\.0\.1/.test(settings.base))){
-    status.className = "ask-status err"; status.textContent = "还没有配置 AI 接口，请先在设置里填免费密钥。"; return;
+    setStatus("还没有配置 AI 接口，请先在设置里填免费密钥。", true); return;
   }
-  const subject = $("#quizSubject").value;
+  const subject = quizState.subject;
   const list = entries.filter(e => e.subject === subject);
-  if(!list.length){ status.className = "ask-status err"; status.textContent = "该科目还没有条目。"; return; }
+  if(!list.length){ setStatus("该科目还没有条目。", true); return; }
+  const spec = quizSpecText();
+  if(!spec){ setStatus("请至少勾选一种题型。", true); return; }
   const submitBtn = $("#quizSubmit");
   submitBtn.disabled = true; submitBtn.textContent = "生成中…";
-  status.textContent = "正在解析资料并出题，题量大时可能需要一两分钟…";
+  setStatus("正在解析资料并出题，题量大时可能需要一两分钟…");
   try{
-    const ref = await readReferenceFile($("#quizFile").files[0]);
-    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${$("#quizSpec").value}。输出 Markdown，每题标注依据来源。\n\n知识点条目：\n` +
+    const ref = await readReferenceFile(quizState.file);
+    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${spec}。${quizState.extra ? "补充要求：" + quizState.extra + "。" : ""}输出 Markdown，按题型分节，每题标注依据来源。\n\n知识点条目：\n` +
       list.map(e => `- ${e.chapter} / ${e.title}：${e.content}${e.pitfalls ? " 易错点：" + e.pitfalls : ""}`).join("\n") +
       (ref ? `\n\n参考资料（节选）：\n${ref.slice(0, 24000)}` : "");
     const ctrl = new AbortController();
@@ -999,13 +1118,59 @@ $("#quizSubmit")?.addEventListener("click", async () => {
     }finally{ clearTimeout(timer); }
     if(!resp.ok) throw new Error(`接口返回 ${resp.status}：${(await resp.text()).slice(0,200)}`);
     const data = await resp.json();
-    $("#quizOutput").value = data.choices?.[0]?.message?.content || "";
-    $("#quizOutput").hidden = false; $("#quizDownload").hidden = false;
-    status.textContent = "生成完成，可复制或下载 Markdown。题目由 AI 生成，请核对答案。";
+    const content = data.choices?.[0]?.message?.content || "";
+    if(!content.trim()) throw new Error("AI 没有返回内容，请重试");
+    quizState.output = content;
+    const now = new Date();
+    const saved = {id:uid(), title:`${subject}练习题 · ${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(now.getDate()).padStart(2,"0")} ${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`,
+      subject, spec, source:quizState.fileName || "知识点条目", model:settings.model,
+      createdAt:now.toISOString(), content};
+    quizBank.unshift(saved); saveQuizBank();
+    quizState.lastSavedId = saved.id;
+    setStatus("生成完成，已存入题库。题目由 AI 生成，请核对答案。");
+    render();
   }catch(err){
-    status.className = "ask-status err"; status.textContent = "出题失败：" + err.message;
-  }finally{ submitBtn.disabled = false; submitBtn.textContent = "生成练习题"; }
-});
+    setStatus("出题失败：" + err.message, true);
+  }finally{
+    const btn = $("#quizSubmit");
+    if(btn){ btn.disabled = false; btn.textContent = "生成练习题"; }
+  }
+}
+
+/* 题库：存放生成的练习题 */
+function renderBank(){
+  const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
+  let html = `<div class="breadcrumb"><button data-home="1">首页</button> / <span>题库</span></div>
+    <h1>题库</h1>
+    <div class="stats">共 ${quizBank.length} 套练习题，保存在本浏览器。生成新题去 <button class="small-link" data-open-quiz="1">AI 出题</button></div>`;
+  if(!quizBank.length) html += `<div class="empty">题库还是空的。去「AI 出题」生成一套，会自动存到这里。</div>`;
+  html += quizBank.map(q => `
+    <div class="bank-row">
+      <button class="bank-main" data-bank-open="${q.id}">
+        <span class="name">${esc(q.title)}</span>
+        <span class="meta">${esc(q.subject)} · ${esc(q.spec)} · 依据：${esc(q.source || "知识点条目")}</span>
+      </button>
+      <button class="btn small" data-bank-download="${q.id}">下载</button>
+      <button class="btn small danger" data-bank-delete="${q.id}">删除</button>
+    </div>`).join("");
+  $("#main").innerHTML = html;
+}
+function renderBankDetail(id){
+  const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
+  const q = quizBank.find(x => x.id === id);
+  if(!q){ view = {type:"bank"}; renderBank(); return; }
+  $("#main").innerHTML = `
+    <div class="breadcrumb"><button data-home="1">首页</button> / <button data-open-bank="1">题库</button> / <span>${esc(q.subject)}</span></div>
+    <h1>${esc(q.title)}</h1>
+    <div class="stats">${esc(q.spec)} · 依据：${esc(q.source || "知识点条目")}${q.model ? " · 模型：" + esc(q.model) : ""}。题目由 AI 生成，请核对答案。</div>
+    <div class="row">
+      <button class="btn" data-bank-download="${q.id}">下载 Markdown</button>
+      <button class="btn" data-bank-copy="${q.id}">复制全文</button>
+      <button class="btn danger" data-bank-delete="${q.id}">删除这套</button>
+      <button class="btn" data-open-quiz="1">再出一套</button>
+    </div>
+    <div class="quiz-output">${mdHtml(q.content)}</div>`;
+}
 
 /* 主题 */
 function applyTheme(t){ document.documentElement.dataset.theme = t; localStorage.setItem(LS_THEME, t); }

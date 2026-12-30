@@ -179,3 +179,26 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
   .chapter-title{position:static}
   .entry{break-inside:avoid}
 }
+
+/* AI 出题页与题库 */
+.dir-subject-row.current{color:var(--accent)}
+.quiz-form{display:flex;flex-direction:column;gap:14px;margin-top:16px}
+.quiz-form label{display:flex;flex-direction:column;gap:6px;font-weight:600}
+.quiz-form select,.quiz-form input[type="text"],.quiz-form input[type="file"]{
+  padding:9px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:inherit;font:inherit;font-weight:400}
+.quiz-types{border:1px solid var(--border);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.quiz-types-head{font-weight:600;margin-bottom:2px}
+.quiz-type-row{display:flex;align-items:center;gap:10px;opacity:.55}
+.quiz-type-row.on{opacity:1}
+.quiz-type-name{flex-direction:row !important;align-items:center;min-width:120px;cursor:pointer}
+.quiz-type-row input[type="number"]{width:72px;padding:6px 8px;border:1px solid var(--border);
+  border-radius:6px;background:var(--bg);color:inherit;font:inherit}
+.quiz-output{border:1px solid var(--border);border-radius:8px;padding:6px 18px;margin-top:6px;line-height:1.75}
+.quiz-output .md-h{margin:16px 0 6px}
+.quiz-output p{margin:6px 0}
+.quiz-output .md-li{margin-left:14px}
+.bank-row{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:8px;
+  padding:10px 14px;margin-top:10px}
+.bank-main{flex:1;text-align:left;display:flex;flex-direction:column;gap:3px;min-width:0}
+.bank-main .name{font-weight:600}
+.bank-main .meta{color:var(--muted);font-size:13px}
