@@ -11,3 +11,7 @@ node_modules/
 *.tmp
 .DS_Store
 *.bak
+
+# 个人知识库数据（勿提交到公开仓库；示例数据在 data/sample.json）
+data/entries.json
+data/entries-quiz.json

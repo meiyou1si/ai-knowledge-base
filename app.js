@@ -1236,13 +1236,12 @@ function utf8ToBase64(text){
     bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
 }
-async function ghPull(){
+async function ghPull(silent = false){
   const status = $("#ghStatus");
-  status.className = "ask-status";
-  $("#ghPullBtn").disabled = true;
+  if(!silent){ status.className = "ask-status"; $("#ghPullBtn").disabled = true; }
   try{
-    const cfg = ghConfig();
-    status.textContent = "正在从 GitHub 拉取…";
+    const cfg = ghConfig(!silent);
+    if(!silent) status.textContent = "正在从 GitHub 拉取…";
     const resp = await fetch(`${cfg.url}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
     if(!resp.ok) throw new Error(ghError(resp.status));
     const data = await resp.json();
@@ -1268,11 +1267,11 @@ async function ghPull(){
     } else if(qResp.status !== 404) throw new Error("题库文件拉取失败：" + ghError(qResp.status));
     suppressAutoSync = false;
     render();
-    status.textContent = `拉取完成，合并 ${n} 条知识点${qn ? `、${qn} 套题库` : ""}（同科目相似标题已合并更新）。`;
+    if(!silent) status.textContent = `拉取完成，合并 ${n} 条知识点${qn ? `、${qn} 套题库` : ""}（同科目相似标题已合并更新）。`;
   }catch(err){
-    status.className = "ask-status err";
-    status.textContent = "拉取失败：" + err.message;
-  }finally{ $("#ghPullBtn").disabled = false; }
+    suppressAutoSync = false;
+    if(!silent){ status.className = "ask-status err"; status.textContent = "拉取失败：" + err.message; }
+  }finally{ if(!silent) $("#ghPullBtn").disabled = false; }
 }
 async function ghPush(silent = false){
   const status = $("#ghStatus");
@@ -1654,7 +1653,12 @@ $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 render();
-initLocalMode().then(() => loadQuizBankFromIdb());
+initLocalMode().then(() => {
+  loadQuizBankFromIdb();
+  /* 自动云同步：已配置仓库+令牌并开启自动同步时，打开页面自动拉取最新 */
+  if(!localMode && settings.autoSync && settings.github.repo && settings.github.token)
+    ghPull(true).catch(() => {});
+});
 if(location.hash.startsWith("#entry-")){
   const e = entries.find(x => x.id === location.hash.slice(7));
   if(e) openSubject(e.subject, e.chapter, e.id);

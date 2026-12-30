@@ -38,6 +38,39 @@ function save(entries) {
   renameSync(tmp, DATA_FILE);
 }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// 自动云同步：配置 KB_GITHUB_REPO + KB_GITHUB_TOKEN 后，每次入库自动把
+// entries.json 推到该（私有）仓库，网页端打开时自动拉取，实现问完即入库、
+// 打开链接即最新。未配置则只写本地文件。同步失败不影响本地入库。
+async function syncToGithub(entries) {
+  const repo = process.env.KB_GITHUB_REPO;
+  const token = process.env.KB_GITHUB_TOKEN;
+  if (!repo || !token) return "未配置云同步（仅本地）";
+  const branch = process.env.KB_GITHUB_BRANCH || "main";
+  const path = process.env.KB_GITHUB_PATH || "data/entries.json";
+  const url = `https://api.github.com/repos/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" };
+  try {
+    let sha;
+    const get = await fetch(`${url}?ref=${encodeURIComponent(branch)}`, { headers });
+    if (get.ok) sha = (await get.json()).sha;
+    else if (get.status !== 404) throw new Error("读取远端失败 HTTP " + get.status);
+    const put = await fetch(url, {
+      method: "PUT",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "知识库自动同步",
+        branch,
+        ...(sha ? { sha } : {}),
+        content: Buffer.from(JSON.stringify(entries, null, 2) + "\n", "utf8").toString("base64"),
+      }),
+    });
+    if (!put.ok) throw new Error("推送失败 HTTP " + put.status);
+    return "已同步到 GitHub";
+  } catch (e) {
+    return "云同步失败（本地已保存）：" + e.message;
+  }
+}
 const reply = (obj) => ({
   content: [{ type: "text", text: JSON.stringify(obj, null, 2) }],
 });
@@ -118,12 +151,12 @@ server.tool(
         tag: old.tag === "star" || data.tag === "star" ? "star" : "plus",
       };
       save(entries);
-      return reply({ action: "merged", entry: entries[i] });
+      return reply({ action: "merged", entry: entries[i], sync: await syncToGithub(entries) });
     }
     const entry = { id: uid(), ...data };
     entries.push(entry);
     save(entries);
-    return reply({ action: "added", entry });
+    return reply({ action: "added", entry, sync: await syncToGithub(entries) });
   }
 );
 
@@ -179,7 +212,7 @@ server.tool(
     if (i < 0) return reply({ error: `找不到 id=${id} 的条目` });
     entries[i] = { ...entries[i], ...patch, updatedAt: Date.now() };
     save(entries);
-    return reply({ action: "updated", entry: entries[i] });
+    return reply({ action: "updated", entry: entries[i], sync: await syncToGithub(entries) });
   }
 );
 

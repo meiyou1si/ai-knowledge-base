@@ -106,6 +106,14 @@ args = ["/绝对路径/mcp-server/index.js"]
 
 其他支持 MCP 的客户端同理：把启动命令填为 `node /绝对路径/mcp-server/index.js`。想把数据写到别处，可在配置里加环境变量 `KB_DATA_FILE` 指定 `entries.json` 路径。
 
+**自动云同步（在 Codex / Claude 里问，打开链接即最新）**：想实现「问完自动入库、想看时打开网页就在」，把 MCP 和网页接到同一个**私有** GitHub 仓库上，设置一次后全自动：
+
+1. 在 GitHub 新建一个**私有**仓库（如 `yourname/my-knowledge-data`），生成细粒度令牌，只授权该仓库 Contents 读写。
+2. MCP 配置里加环境变量（Codex 在 `[mcp_servers.ai-knowledge-base]` 下加 `env = { KB_GITHUB_REPO = "yourname/my-knowledge-data", KB_GITHUB_TOKEN = "你的令牌" }`；Claude Desktop / Cursor 在配置的 `env` 字段里加同样两项）。之后每次入库会自动把数据推到私有仓库，同步结果会随工具返回。
+3. 网页端打开设置 → GitHub 同步：填同一仓库和令牌，勾选「自动同步」并保存。之后打开页面自动拉取最新，网页里的改动也自动推送。
+
+这样在 Codex 里问知识点，刷新网页链接就能看到，不用本地服务器、不用导入。令牌只存在你自己电脑和浏览器里，不要提交到任何仓库。
+
 **在网页上复习（本地模式，无需导入）**：MCP 写的是本地 `data/entries.json`，在线网页读的是浏览器存储，两边默认不通。想在网页上看 MCP 入库的内容，在仓库根目录启动本地服务器：
 
 ```bash
