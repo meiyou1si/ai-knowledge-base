@@ -11,7 +11,7 @@
     "mcp": "node mcp-server/index.js",
     "start": "node serve.mjs",
     "desktop": "electron .",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win --publish never"
   },
   "version": "0.1.0",
   "main": "desktop/main.cjs",
@@ -53,5 +53,6 @@
     "directories": {
       "output": "dist"
     }
-  }
+  },
+  "author": "meiyou1si"
 }
