@@ -214,7 +214,7 @@ function renderDir(){
 }
 
 function renderHome(){
-  $("#toc").hidden = true;
+  const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
   const map = subjects();
   const stars = entries.filter(e => e.tag === "star").length;
   let html = `<h1>科目总览</h1>
@@ -299,12 +299,12 @@ function renderSubject(subject){
   }
   $("#main").innerHTML = html;
   const toc = $("#toc");
-  toc.innerHTML = `<div class="toc-title">本页目录</div>` + [...chapters.entries()].map(([ch, list]) =>
+  if(toc) toc.innerHTML = `<div class="toc-title">本页目录</div>` + [...chapters.entries()].map(([ch, list]) =>
     `<button class="toc-chapter ${currentChapter===ch ? "current":""}" data-toc-chapter="${esc(ch)}">${esc(ch)}</button>` +
     list.filter(e => tagFilter === "all" || e.tag === tagFilter)
       .map(e => `<button class="toc-entry" data-toc-entry="${e.id}">${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</button>`).join("")
   ).join("");
-  toc.hidden = all.length <= 10; /* 条目少时右侧目录与左侧重复，超过10条才显示 */
+  if(toc) toc.hidden = all.length <= 10; /* 条目少时右侧目录与左侧重复，超过10条才显示 */
   observeChapters();
 }
 
