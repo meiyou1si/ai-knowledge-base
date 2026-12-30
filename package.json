@@ -37,13 +37,8 @@
     ],
     "extraResources": [
       {
-        "from": "mcp-server",
-        "to": "mcp-server",
-        "filter": [
-          "index.js",
-          "package.json",
-          "node_modules/**"
-        ]
+        "from": "desktop/mcp-bundle.mjs",
+        "to": "mcp-bundle.mjs"
       }
     ],
     "win": {

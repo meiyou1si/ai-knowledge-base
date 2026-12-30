@@ -74,7 +74,7 @@ function startServer() {
 }
 
 function mcpScriptPath() {
-  const packaged = path.join(process.resourcesPath || "", "mcp-server", "index.js");
+  const packaged = path.join(process.resourcesPath || "", "mcp-bundle.mjs");
   if (app.isPackaged && fs.existsSync(packaged)) return packaged;
   return path.join(APP_ROOT, "mcp-server", "index.js");
 }

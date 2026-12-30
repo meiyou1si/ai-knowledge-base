@@ -16,3 +16,4 @@ node_modules/
 data/entries.json
 data/entries-quiz.json
 dist/
+desktop/mcp-bundle.mjs
