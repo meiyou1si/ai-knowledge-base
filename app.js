@@ -276,7 +276,7 @@ function renderSubject(subject){
     list.filter(e => tagFilter === "all" || e.tag === tagFilter)
       .map(e => `<button class="toc-entry" data-toc-entry="${e.id}">${e.tag === "star" ? "★" : "☆"} ${esc(e.title)}</button>`).join("")
   ).join("");
-  toc.hidden = false;
+  toc.hidden = all.length <= 10; /* 条目少时右侧目录与左侧重复，超过10条才显示 */
   observeChapters();
 }
 
@@ -854,11 +854,6 @@ applyTheme(localStorage.getItem(LS_THEME) ||
   (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
 $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
-
-window.addEventListener("scroll", () => {
-  const max = document.documentElement.scrollHeight - innerHeight;
-  $("#readProgress").style.width = (max > 0 ? Math.min(window.scrollY / max, 1) * 100 : 0) + "%";
-}, {passive:true});
 
 render();
 if(!localStorage.getItem(LS_ONBOARDED)) $("#onboardPanel").hidden = false;
