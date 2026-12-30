@@ -319,7 +319,7 @@ function entryHtml(e){
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
     ${relatedHtml(e)}
-    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}<button data-mastery="${e.id}" data-level="weak">${e.mastery === "weak" ? "取消不熟" : "标记不熟"}</button><button data-mastery="${e.id}" data-level="known">${e.mastery === "known" ? "取消掌握" : "标记已掌握"}</button></div>
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}${e.versions?.length ? `<button data-history="${e.id}">历史版本（${e.versions.length}）</button>` : ""}<button data-mastery="${e.id}" data-level="weak">${e.mastery === "weak" ? "取消不熟" : "标记不熟"}</button><button data-mastery="${e.id}" data-level="known">${e.mastery === "known" ? "取消掌握" : "标记已掌握"}</button></div>
     <div class="history-panel" id="history-${e.id}" hidden>
       ${(e.versions || []).map((v, vi) => `
       <div class="history-item">
@@ -728,12 +728,6 @@ document.addEventListener("click", ev => {
   if(verify){
     const e = entries.find(x => x.id === verify.dataset.verify);
     if(e){ e.verified = true; saveEntries(); render(); }
-    return;
-  }
-  const share = t.closest("[data-share]");
-  if(share){
-    const url = location.origin + location.pathname + "#entry-" + share.dataset.share;
-    navigator.clipboard?.writeText(url).then(()=>alert("直达链接已复制：\n"+url),()=>prompt("复制直达链接",url));
     return;
   }
   const sampleQ = t.closest("[data-sample-q]");
