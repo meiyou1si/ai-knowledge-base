@@ -132,7 +132,7 @@ function scheduleLocalSave(){
   clearTimeout(localSaveTimer);
   localSaveTimer = setTimeout(async () => {
     try{
-      const r = await fetch("/api/data", {method:"PUT", headers:{"Content-Type":"application/json"},
+      const r = await fetch("/api/data", {method:"PUT", headers:{"Content-Type":"application/json", "X-AKB-Token": window.akbToken || ""},
         body:JSON.stringify({entries, quizBank})});
       if(!r.ok) throw new Error("HTTP " + r.status);
     }catch(e){
@@ -144,7 +144,7 @@ function scheduleLocalSave(){
 async function initLocalMode(){
   if(!["localhost", "127.0.0.1"].includes(location.hostname)) return;
   try{
-    const r = await fetch("/api/data", {cache:"no-store"});
+    const r = await fetch("/api/data", {cache:"no-store", headers:{"X-AKB-Token": window.akbToken || ""}});
     if(!r.ok) return;
     const data = await r.json();
     if(!data.local || !Array.isArray(data.entries)) return;
@@ -161,7 +161,7 @@ async function initLocalMode(){
     setInterval(async () => {
       if(!$("#entryPanel").hidden) return; /* 正在编辑时不打扰 */
       try{
-        const rr = await fetch("/api/data", {cache:"no-store"});
+        const rr = await fetch("/api/data", {cache:"no-store", headers:{"X-AKB-Token": window.akbToken || ""}});
         if(!rr.ok) return;
         const dd = await rr.json();
         const snap = JSON.stringify({entries:dd.entries, quizBank:dd.quizBank || []});
@@ -216,7 +216,7 @@ let deletedIds = (() => { try{ return JSON.parse(localStorage.getItem("akb_delet
 function recordDeleted(ids){
   const now = Date.now();
   for(const id of ids) if(id && !deletedIds.some(d => d.id === id)) deletedIds.push({id, deletedAt:now});
-  deletedIds = deletedIds.slice(-500);
+  deletedIds = deletedIds.filter(d => Date.now() - (d.deletedAt || 0) < 180*24*3600*1000).slice(-2000);
   localStorage.setItem("akb_deleted_ids", JSON.stringify(deletedIds));
 }
 function saveEntries(){
@@ -229,7 +229,13 @@ let autoSyncTimer = null, suppressAutoSync = false;
 function scheduleAutoSync(){
   if(suppressAutoSync || !settings?.autoSync || !settings.github?.repo || !settings.github?.token) return;
   clearTimeout(autoSyncTimer);
-  autoSyncTimer = setTimeout(() => { ghPush(true).catch(() => {}); }, 8000);
+  autoSyncTimer = setTimeout(() => {
+    ghPush(true).then(() => localStorage.setItem("akb_last_sync", String(Date.now())))
+      .catch(() => {
+        const el = document.querySelector("#ghStatus");
+        if(el){ el.className = "ask-status err"; el.textContent = "自动同步失败：请检查网络与令牌，数据已保存在本机。"; }
+      });
+  }, 8000);
 }
 function loadSettings(){
   let saved = {};

@@ -51,13 +51,12 @@ fn rotate_backups(file: &PathBuf) {
     }
     if file.exists() { let _ = std::fs::copy(file, dir.join(format!("{stem}.{}.bak", now_ms()))); }
 }
-fn save_array(path: &PathBuf, data: &Vec<Value>) {
+fn save_array(path: &PathBuf, data: &Vec<Value>) -> bool {
     if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
     rotate_backups(path);
     let tmp = path.with_extension("json.tmp");
-    if std::fs::write(&tmp, serde_json::to_string_pretty(data).unwrap_or("[]".into())).is_ok() {
-        let _ = std::fs::rename(&tmp, path);
-    }
+    std::fs::write(&tmp, serde_json::to_string_pretty(data).unwrap_or("[]".into())).is_ok()
+        && std::fs::rename(&tmp, path).is_ok()
 }
 fn seed() {
     let ef = entries_file();
@@ -160,6 +159,12 @@ fn capture_token() -> String {
     let _ = std::fs::write(&file, &token);
     token
 }
+fn authorized(req: &tiny_http::Request) -> bool {
+    req.headers().iter()
+        .find(|h| h.field.as_str().to_ascii_lowercase() == "x-akb-token")
+        .map(|h| h.value.as_str() == capture_token())
+        .unwrap_or(false)
+}
 fn start_server() -> u16 {
     let server = (18765..18776).find_map(|port| tiny_http::Server::http(format!("127.0.0.1:{port}")).ok())
         .expect("本地服务启动失败");
@@ -170,24 +175,36 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = "<script>window.akbVersion='0.3.3';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = format!("<script>window.akbToken='{}';window.akbVersion='0.3.4';", capture_token()) + "window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
                 ("Get", "/app.js") => respond(req, 200, "text/javascript; charset=utf-8", APP_JS.into()),
                 ("Get", "/style.css") => respond(req, 200, "text/css; charset=utf-8", STYLE_CSS.into()),
                 ("Get", "/icon.svg") => respond(req, 200, "image/svg+xml", ICON_SVG.into()),
-                ("Get", "/api/data") => respond(req, 200, "application/json; charset=utf-8",
-                    json!({"local": true, "entries": load_array(&entries_file()),
-                           "quizBank": load_array(&quiz_file())}).to_string()),
+                ("Get", "/api/data") => {
+                    if !authorized(&req) {
+                        respond(req, 401, "application/json", "{\"ok\":false}".into()); continue;
+                    }
+                    respond(req, 200, "application/json; charset=utf-8",
+                        json!({"local": true, "entries": load_array(&entries_file()),
+                               "quizBank": load_array(&quiz_file())}).to_string());
+                }
                 ("Put", "/api/data") => {
+                    if !authorized(&req) {
+                        respond(req, 401, "application/json", "{\"ok\":false}".into()); continue;
+                    }
                     let mut body = String::new();
                     let _ = req.as_reader().take(20_000_000).read_to_string(&mut body);
                     match serde_json::from_str::<Value>(&body) {
                         Ok(v) if v["entries"].is_array() => {
-                            save_array(&entries_file(), v["entries"].as_array().unwrap());
-                            if let Some(q) = v["quizBank"].as_array() { save_array(&quiz_file(), q); }
-                            respond(req, 200, "application/json", "{\"ok\":true}".into());
+                            let ok1 = save_array(&entries_file(), v["entries"].as_array().unwrap());
+                            let ok2 = v["quizBank"].as_array().map(|q| save_array(&quiz_file(), q)).unwrap_or(true);
+                            if ok1 && ok2 {
+                                respond(req, 200, "application/json", "{\"ok\":true}".into());
+                            } else {
+                                respond(req, 500, "application/json", "{\"ok\":false,\"error\":\"保存失败，数据未写入磁盘\"}".into());
+                            }
                         }
                         _ => respond(req, 400, "application/json", "{\"ok\":false}".into()),
                     }
@@ -204,10 +221,7 @@ fn start_server() -> u16 {
                     let _ = req.respond(tiny_http::Response::from_string("").with_status_code(204).with_header(h1).with_header(h2));
                 }
                 ("Post", "/api/capture") => {
-                    let given = req.headers().iter()
-                        .find(|h| h.field.as_str().to_ascii_lowercase() == "x-akb-token")
-                        .map(|h| h.value.as_str().to_string()).unwrap_or_default();
-                    if given != capture_token() {
+                    if !authorized(&req) {
                         respond(req, 401, "application/json",
                             "{\"ok\":false,\"error\":\"令牌不对，请在插件里重新配对\"}".into());
                         continue;
@@ -389,7 +403,7 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.3"},
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.4"},
                 "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),
