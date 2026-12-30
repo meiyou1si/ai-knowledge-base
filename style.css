@@ -151,7 +151,8 @@ label.checkbox input{width:auto;margin:0}
 .recent-row{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--border)}
 .recent-row:hover{background:var(--soft)}
 .recent-row .meta{color:var(--muted);font-size:12.5px;white-space:nowrap}
-.breadcrumb{color:var(--muted);font-size:13px;margin-bottom:8px}
+.breadcrumb{position:sticky;top:var(--topbar-h);z-index:30;background:var(--bg);color:var(--muted);font-size:13px;padding:8px 0;margin-bottom:8px;border-bottom:1px solid var(--border)}
 .breadcrumb button{color:var(--accent);padding:0}
+.breadcrumb button:hover{text-decoration:underline}
 .search-group{padding:8px 12px 2px;font-size:12px;font-weight:700;color:var(--muted)}
 .search-item.active{background:var(--soft)}

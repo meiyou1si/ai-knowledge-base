@@ -274,7 +274,7 @@ function renderSubject(subject){
   const chapters = subjects().get(subject);
   if(!chapters){ view = {type:"home"}; renderHome(); return; }
   const all = [...chapters.values()].flat();
-  let html = `<div class="breadcrumb"><button data-home="1">首页</button> / ${esc(subject)}${currentChapter ? " / " + esc(currentChapter) : ""}</div>
+  let html = `<div class="breadcrumb"><button data-home="1">首页</button> / <button data-crumb-subject="${esc(subject)}">${esc(subject)}</button>${currentChapter ? ` / <button data-crumb-chapter="${esc(currentChapter)}">${esc(currentChapter)}</button>` : ""}</div>
     <h1>${esc(subject)}</h1>
     <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
     <div class="filter-bar">
@@ -577,6 +577,10 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const crumbS = t.closest("[data-crumb-subject]");
+  if(crumbS){ currentChapter = null; openSubject(crumbS.dataset.crumbSubject); return; }
+  const crumbC = t.closest("[data-crumb-chapter]");
+  if(crumbC && view.type === "subject"){ openSubject(view.subject, crumbC.dataset.crumbChapter); return; }
   const rel = t.closest("[data-related]");
   if(rel){
     const e = entries.find(x => x.id === rel.dataset.related);
