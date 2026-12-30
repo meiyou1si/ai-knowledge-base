@@ -159,8 +159,7 @@ label.checkbox input{width:auto;margin:0}
 
 /* 章节标题粘性 + 第三批：主题色/深色精修/打印 */
 :root{--subject-color:var(--accent)}
-.chapter-title{position:sticky;top:calc(var(--topbar-h) + 38px);z-index:20;background:var(--bg);
-  padding:8px 0 6px;color:var(--subject-color)}
+.chapter-title{padding:8px 0 6px;color:var(--subject-color)}
 .main h1{border-left:4px solid var(--subject-color);padding-left:12px}
 html[data-theme="dark"]{--bg:#14161a;--fg:#e8eaed;--muted:#a3abb6;--border:#2e333c;--soft:#1d2027;--accent:#7aa7ff;--danger:#ff8a7a}
 html[data-theme="dark"] .formula{background:#1d2027}
