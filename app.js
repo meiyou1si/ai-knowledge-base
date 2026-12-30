@@ -899,9 +899,9 @@ $("#onboardSettings").addEventListener("click", () => {
   fillSettings();
   $("#settingsPanel").hidden = false;
 });
-$("#mNavDir").addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#drawerMask").hidden = false; });
-$("#mNavSearch").addEventListener("click", () => { window.scrollTo({top:0, behavior:"smooth"}); $("#searchInput").focus(); });
-$("#mNavAsk").addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
+$("#mNavDir")?.addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#drawerMask").hidden = false; });
+$("#mNavSearch")?.addEventListener("click", () => { window.scrollTo({top:0, behavior:"smooth"}); $("#searchInput").focus(); });
+$("#mNavAsk")?.addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
 $("#askBtn").addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
 $("#askSubmit").addEventListener("click", () => {
   const q = $("#askInput").value.trim();
