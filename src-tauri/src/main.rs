@@ -36,6 +36,21 @@ fn load_array(path: &PathBuf) -> Vec<Value> {
         .and_then(|s| serde_json::from_str::<Value>(&s).ok())
         .and_then(|v| v.as_array().cloned()).unwrap_or_default()
 }
+fn rotate_backups(file: &PathBuf) {
+    let Some(dir) = file.parent() else { return };
+    let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("data").to_string();
+    let mut backups: Vec<PathBuf> = std::fs::read_dir(dir).map(|rd| rd.flatten()
+        .map(|e| e.path())
+        .filter(|p| p.file_name().and_then(|n| n.to_str())
+            .map(|n| n.starts_with(&format!("{stem}.")) && n.ends_with(".bak")).unwrap_or(false))
+        .collect()).unwrap_or_default();
+    backups.sort();
+    while backups.len() >= 7 {
+        let old = backups.remove(0);
+        let _ = std::fs::remove_file(old);
+    }
+    if file.exists() { let _ = std::fs::copy(file, dir.join(format!("{stem}.{}.bak", now_ms()))); }
+}
 fn save_array(path: &PathBuf, data: &Vec<Value>) {
     if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
     rotate_backups(path);
