@@ -125,6 +125,39 @@ answer 字段：给用户看的回答，先给结论、简洁明了；should_sto
 不入库时：{"should_store":false,"answer":"给用户的回答","entries":[]}`;
 
 let entries = loadEntries();
+let localMode = false; /* 本地服务器模式：与 MCP 共用 data/entries.json */
+let localSaveTimer = null, localSaveWarned = false;
+function scheduleLocalSave(){
+  if(!localMode) return;
+  clearTimeout(localSaveTimer);
+  localSaveTimer = setTimeout(async () => {
+    try{
+      const r = await fetch("/api/data", {method:"PUT", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({entries, quizBank})});
+      if(!r.ok) throw new Error("HTTP " + r.status);
+    }catch(e){
+      if(!localSaveWarned){ localSaveWarned = true;
+        alert("写回本地数据文件失败（" + e.message + "）。改动暂存在浏览器里，请确认本地服务器 serve.mjs 还在运行。"); }
+    }
+  }, 500);
+}
+async function initLocalMode(){
+  if(!["localhost", "127.0.0.1"].includes(location.hostname)) return;
+  try{
+    const r = await fetch("/api/data", {cache:"no-store"});
+    if(!r.ok) return;
+    const data = await r.json();
+    if(!data.local || !Array.isArray(data.entries)) return;
+    entries = data.entries;
+    quizBank = Array.isArray(data.quizBank) ? data.quizBank : [];
+    localMode = true;
+    const badge = document.createElement("div");
+    badge.textContent = "本地模式 · 与 MCP 共用数据文件";
+    badge.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:60;font-size:12px;padding:4px 10px;border-radius:999px;background:var(--surface,#fff);border:1px solid var(--border,#ddd);color:var(--muted,#666)";
+    document.body.appendChild(badge);
+    render();
+  }catch(e){/* 不是本地服务器，照旧用浏览器存储 */}
+}
 let settings = loadSettings();
 let view = {type:"home"};           // {type:"home"} | {type:"subject", subject} | {type:"quiz"} | {type:"bank"} | {type:"bankDetail", id}
 let quizBank = loadQuizBank();
@@ -166,6 +199,7 @@ function loadEntries(){
 function saveEntries(){
   try{ const prev = localStorage.getItem(LS_ENTRIES); if(prev) localStorage.setItem("akb_entries_backup", prev); }catch(e){}
   localStorage.setItem(LS_ENTRIES, JSON.stringify(entries));
+  scheduleLocalSave();
   scheduleAutoSync();
 }
 let autoSyncTimer = null, suppressAutoSync = false;
@@ -210,9 +244,11 @@ function saveQuizBank(){
   idbKv("readwrite", st => st.put(quizBank, "quizBank")).catch(() => {});
   try{ localStorage.setItem(LS_QUIZ_BANK, JSON.stringify(quizBank)); }
   catch(e){ localStorage.removeItem(LS_QUIZ_BANK); /* 空间不足时只存 IndexedDB，把 localStorage 留给条目 */ }
+  scheduleLocalSave();
   scheduleAutoSync();
 }
 async function loadQuizBankFromIdb(){
+  if(localMode) return;
   try{
     const list = await idbKv("readonly", st => st.get("quizBank"));
     if(Array.isArray(list) && list.length){
@@ -1618,12 +1654,12 @@ $("#themeBtn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
 
 render();
-loadQuizBankFromIdb();
+initLocalMode().then(() => loadQuizBankFromIdb());
 if(location.hash.startsWith("#entry-")){
   const e = entries.find(x => x.id === location.hash.slice(7));
   if(e) openSubject(e.subject, e.chapter, e.id);
 }
-if("serviceWorker" in navigator && location.protocol.startsWith("http"))
+if("serviceWorker" in navigator && location.protocol.startsWith("http") && !["localhost","127.0.0.1"].includes(location.hostname))
   navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(entries.length >= 30 && Date.now() - Number(localStorage.getItem("akb_last_export") || 0) > 7*24*3600*1000)
   setTimeout(()=>alert("知识库已有 "+entries.length+" 条，建议导出 JSON 备份，防止清缓存丢失。"), 800);

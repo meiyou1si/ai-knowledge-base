@@ -106,6 +106,14 @@ args = ["/绝对路径/mcp-server/index.js"]
 
 其他支持 MCP 的客户端同理：把启动命令填为 `node /绝对路径/mcp-server/index.js`。想把数据写到别处，可在配置里加环境变量 `KB_DATA_FILE` 指定 `entries.json` 路径。
 
+**在网页上复习（本地模式，无需导入）**：MCP 写的是本地 `data/entries.json`，在线网页读的是浏览器存储，两边默认不通。想在网页上看 MCP 入库的内容，在仓库根目录启动本地服务器：
+
+```bash
+node serve.mjs        # 或 npm start
+```
+
+然后打开 http://127.0.0.1:8765 ——网页会自动进入本地模式（右下角有标识），直接读 `data/entries.json`，网页里的增删改也直接写回该文件。在 Codex / Claude 里问完知识点，刷新这个本地网页就能看到最新条目，不用导入。题库同理存 `data/entries-quiz.json`。本地服务器只监听本机地址，外部无法访问；写文件前自动备份 `.bak`。
+
 ### 方式三：Skill 技能包（装到你的 agent 里，自动触发）
 
 `skill/` 是给支持技能包的 agent 用的版本：把整个 `skill/` 文件夹复制到 agent 的技能目录，改名为 `ai-knowledge-base`：
@@ -163,7 +171,7 @@ cp -r skill ~/.muse/skills/ai-knowledge-base
 
 - **网页数据**存在浏览器 localStorage：换浏览器/清缓存会丢，重要数据请定期导出备份。
 - **导出/导入**：支持导出、导入 JSON（完整条目数据，用于备份与迁移），以及导出 Markdown（用于打印、贴到笔记软件复习）。**导出文件只含知识条目，不含 API 密钥与任何令牌。**
-- **MCP / Skill 数据**写在仓库 `data/entries.json`。它与网页 localStorage 是两份数据：**手动导入 JSON 仅作兜底**（把 `data/entries.json` 导入网页即可看到那边入库的条目），日常以一种方式为主、或用下面的同步打通。
+- **MCP / Skill 数据**写在仓库 `data/entries.json`。在线网页用浏览器存储，与它是两份数据；用本地服务器（`node serve.mjs`）打开网页则直接读写同一份文件，无需导入。手动导入 JSON 仅作兜底。
 - **可选 GitHub 同步**：把仓库（或其中的 `data/entries.json`）同步到你自己的 GitHub 仓库，实现多设备备份与网页/MCP 数据互通。若在网页设置中填写 GitHub 令牌，务必注意：
   - 只用**细粒度令牌（Fine-grained token）**，只授权这一个仓库的内容读写，设置过期时间；
   - 令牌只存浏览器本地，**绝不提交进仓库、绝不写进代码或导出文件**；
@@ -220,7 +228,8 @@ AI 总结入库时遵守 `rules/RULES.md`，核心几条：
 │   ├── SKILL.md          # 技能包（供 agent 使用，含安装方法）
 │   └── scripts/add-entry.mjs  # 条目写入脚本（无依赖，自动查重合并）
 ├── mcp-server/           # MCP 接口（Node.js，含 package.json）
-├── package.json          # 根配置（npm start 起静态服务器，npm run mcp 启 MCP）
+├── serve.mjs             # 本地服务器：网页与 MCP 共用 data/entries.json（npm start）
+├── package.json          # 根配置（npm start 起本地服务器，npm run mcp 启 MCP）
 └── LICENSE               # MIT 许可证
 ```
 
