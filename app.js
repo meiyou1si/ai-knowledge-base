@@ -453,50 +453,206 @@ function doSearch(q){
   box.hidden = false;
 }
 
+let graphSubject = "";
+let graphAnim = null;
 function renderGraph(){
   const tocEl = $("#toc"); if(tocEl) tocEl.hidden = true;
+  if(graphAnim) cancelAnimationFrame(graphAnim);
   const map = subjects();
-  const W = 920, H = 640, cx = W/2, cy = H/2;
   const subjectList = [...map.keys()];
-  const pos = new Map();
-  subjectList.forEach((subject, si) => {
-    const list = [...map.get(subject).values()].flat();
-    const ang = subjectList.length === 1 ? -Math.PI/2 : (si / subjectList.length) * Math.PI * 2 - Math.PI/2;
-    const scx = subjectList.length === 1 ? cx : cx + Math.cos(ang) * W * 0.30;
-    const scy = subjectList.length === 1 ? cy : cy + Math.sin(ang) * H * 0.30;
-    const R = Math.max(46, Math.min(120, 26 + list.length * 9));
-    list.forEach((e, i) => {
-      const a = list.length === 1 ? 0 : (i / list.length) * Math.PI * 2;
-      pos.set(e.id, {x:scx + Math.cos(a) * R, y:scy + Math.sin(a) * R * 0.82, subject, chapter:e.chapter, e});
-    });
-    pos.set("__subject__" + subject, {x:scx, y:scy, subject, label:true});
-  });
-  let edges = "", nodes = "";
-  for(const [subject, chapters] of map){
-    const c = pos.get("__subject__" + subject);
-    for(const list of chapters.values()){
-      for(let i = 0; i < list.length; i++){
-        const a = pos.get(list[i].id);
-        edges += `<line x1="${c.x}" y1="${c.y}" x2="${a.x}" y2="${a.y}" class="graph-edge"/>`;
-        if(i > 0){
-          const b = pos.get(list[i-1].id);
-          edges += `<line x1="${b.x}" y1="${b.y}" x2="${a.x}" y2="${a.y}" class="graph-edge chapter"/>`;
-        }
-      }
-    }
-  }
-  for(const [id, n] of pos){
-    if(n.label){
-      nodes += `<g class="graph-subject"><circle cx="${n.x}" cy="${n.y}" r="17" fill="${subjectColor(n.subject)}"/><text x="${n.x}" y="${n.y + 32}" text-anchor="middle">${esc(n.subject)}</text></g>`;
-    } else {
-      const title = n.e.title.length > 9 ? n.e.title.slice(0, 9) + "…" : n.e.title;
-      nodes += `<g class="graph-node" data-related="${n.e.id}"><circle cx="${n.x}" cy="${n.y}" r="7" fill="${subjectColor(n.subject)}" ${n.e.mastery === "weak" ? `stroke="#d97706" stroke-width="3"` : ""}/><text x="${n.x}" y="${n.y - 12}" text-anchor="middle">${esc(title)}</text></g>`;
-    }
-  }
+  if(!subjectList.includes(graphSubject)) graphSubject = subjectList[0] || "";
+  const chapters = map.get(graphSubject) || new Map();
+  const list = [...chapters.values()].flat();
+  const weak = list.filter(e => e.mastery === "weak").length;
   $("#main").innerHTML = `<div class="breadcrumb"><button data-home="1">首页</button> / <span>知识图谱</span></div>
     <h1>知识图谱</h1>
-    <div class="stats">共 ${entries.length} 条 · ${subjectList.length} 个科目。同章条目相连，橙圈是「还不熟」，点节点跳转到条目。</div>
-    ${entries.length ? `<svg class="graph" viewBox="0 0 ${W} ${H}" role="img">${edges}${nodes}</svg>` : `<div class="empty">还没有知识点，先添加或提问入库。</div>`}`;
+    <div class="filter-bar">${subjectList.map(sub =>
+      `<button class="btn ${sub === graphSubject ? "on" : ""}" data-graph-subject="${esc(sub)}">${esc(sub)}</button>`).join("")}</div>
+    <div class="stats">${esc(graphSubject)} · ${list.length} 条 · ${chapters.size} 章${weak ? ` · 还不熟 ${weak}` : ""}。拖动节点可整理布局，悬停高亮相邻，点条目节点跳转；橙圈=还不熟，绿圈=已掌握，虚线圈=待核实。</div>
+    ${list.length ? `<canvas id="graphCanvas" class="graph-canvas"></canvas>` : `<div class="empty">这一科还没有知识点。</div>`}`;
+  if(list.length) initGraphCanvas(graphSubject, chapters);
+}
+
+function initGraphCanvas(subject, chapters){
+  const canvas = $("#graphCanvas");
+  const ctx = canvas.getContext("2d");
+  const chapterNames = [...chapters.keys()];
+  const palette = ["#7dd3fc","#a78bfa","#f9a8d4","#6ee7b7","#fcd34d","#fca5a5","#93c5fd","#5eead4"];
+  const colorOf = ch => palette[Math.max(0, chapterNames.indexOf(ch)) % palette.length];
+  let W = 0, H = 0;
+  const nodes = [], edges = [];
+  chapterNames.forEach((ch, ci) => {
+    const hub = {id:"hub:" + ch, label:ch, hub:true, chapter:ch, r:15,
+      x:0, y:0, vx:0, vy:0};
+    nodes.push(hub);
+    let prev = null;
+    for(const e of chapters.get(ch)){
+      const n = {id:e.id, label:e.title, entry:e, chapter:ch, r:7, x:0, y:0, vx:0, vy:0};
+      nodes.push(n);
+      edges.push([hub, n, 0.9]);
+      if(prev) edges.push([prev, n, 0.35]);
+      prev = n;
+    }
+  });
+  const neighbors = new Map(nodes.map(n => [n, new Set([n])]));
+  for(const [a, b] of edges){ neighbors.get(a).add(b); neighbors.get(b).add(a); }
+  /* 星尘背景 */
+  const stars = Array.from({length:130}, () => ({x:Math.random(), y:Math.random(), r:Math.random() * 1.3 + 0.3, a:Math.random() * 0.5 + 0.12}));
+
+  function resize(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    W = rect.width; H = Math.max(420, Math.min(640, rect.width * 0.72));
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.height = H + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if(!nodes[0].placed){
+      chapterNames.forEach((ch, ci) => {
+        const ang = chapterNames.length === 1 ? 0 : (ci / chapterNames.length) * Math.PI * 2;
+        const hx = W/2 + Math.cos(ang) * W * 0.26, hy = H/2 + Math.sin(ang) * H * 0.26;
+        for(const n of nodes.filter(n => n.chapter === ch)){
+          n.x = hx + (Math.random() - 0.5) * 150;
+          n.y = hy + (Math.random() - 0.5) * 150;
+          n.placed = true;
+        }
+      });
+    }
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  let hover = null, drag = null, downAt = null, moved = false;
+  function pick(mx, my){
+    let best = null, bd = 1e9;
+    for(const n of nodes){
+      const d = Math.hypot(n.x - mx, n.y - my);
+      if(d < Math.max(n.r + 8, 16) && d < bd){ best = n; bd = d; }
+    }
+    return best;
+  }
+  function toLocal(ev){
+    const rect = canvas.getBoundingClientRect();
+    const t = ev.touches ? ev.touches[0] : ev;
+    return {x:t.clientX - rect.left, y:t.clientY - rect.top};
+  }
+  canvas.addEventListener("mousemove", ev => {
+    const {x, y} = toLocal(ev);
+    if(drag){ drag.x = x; drag.y = y; drag.vx = drag.vy = 0; moved = true; }
+    else { hover = pick(x, y); canvas.style.cursor = hover ? "pointer" : "grab"; }
+  });
+  canvas.addEventListener("mousedown", ev => {
+    const {x, y} = toLocal(ev);
+    drag = pick(x, y); downAt = {x, y}; moved = false;
+  });
+  canvas.addEventListener("mouseup", ev => {
+    const {x, y} = toLocal(ev);
+    if(drag && !moved && drag.entry) openSubject(subject, drag.entry.chapter, drag.entry.id);
+    drag = null;
+  });
+  canvas.addEventListener("mouseleave", () => { hover = null; drag = null; });
+  canvas.addEventListener("touchstart", ev => {
+    const {x, y} = toLocal(ev);
+    drag = pick(x, y); moved = false;
+    if(drag) ev.preventDefault();
+  }, {passive:false});
+  canvas.addEventListener("touchmove", ev => {
+    if(!drag) return;
+    const {x, y} = toLocal(ev);
+    drag.x = x; drag.y = y; drag.vx = drag.vy = 0; moved = true;
+    ev.preventDefault();
+  }, {passive:false});
+  canvas.addEventListener("touchend", () => {
+    if(drag && !moved && drag.entry) openSubject(subject, drag.entry.chapter, drag.entry.id);
+    drag = null;
+  });
+
+  function tick(){
+    if(!document.body.contains(canvas)){ cancelAnimationFrame(graphAnim); return; }
+    /* 力导向：斥力 + 弹簧 + 向心 */
+    for(let i = 0; i < nodes.length; i++){
+      const a = nodes[i];
+      for(let j = i + 1; j < nodes.length; j++){
+        const b = nodes[j];
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let d2 = dx*dx + dy*dy || 1;
+        const f = Math.min(2600 / d2, 2.2);
+        const d = Math.sqrt(d2); dx /= d; dy /= d;
+        a.vx += dx * f; a.vy += dy * f;
+        b.vx -= dx * f; b.vy -= dy * f;
+      }
+      a.vx += (W/2 - a.x) * 0.0016;
+      a.vy += (H/2 - a.y) * 0.0016;
+    }
+    for(const [a, b, w] of edges){
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const rest = a.hub || b.hub ? 105 : 78;
+      const f = (d - rest) * 0.012 * w;
+      a.vx += dx / d * f; a.vy += dy / d * f;
+      b.vx -= dx / d * f; b.vy -= dy / d * f;
+    }
+    for(const n of nodes){
+      if(n === drag) continue;
+      n.vx *= 0.82; n.vy *= 0.82;
+      n.x += n.vx; n.y += n.vy;
+      n.x = Math.max(34, Math.min(W - 34, n.x));
+      n.y = Math.max(30, Math.min(H - 30, n.y));
+    }
+    draw();
+    graphAnim = requestAnimationFrame(tick);
+  }
+  function draw(){
+    const grad = ctx.createRadialGradient(W/2, H/2, 60, W/2, H/2, Math.max(W, H) * 0.75);
+    grad.addColorStop(0, "#1b2340");
+    grad.addColorStop(0.55, "#12172e");
+    grad.addColorStop(1, "#0a0d1d");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    for(const st of stars){
+      ctx.globalAlpha = st.a;
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath(); ctx.arc(st.x * W, st.y * H, st.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    const focus = hover || drag;
+    const lit = focus ? neighbors.get(focus) : null;
+    for(const [a, b] of edges){
+      const on = !lit || (lit.has(a) && lit.has(b));
+      ctx.strokeStyle = on ? "rgba(203,213,225,0.5)" : "rgba(148,163,184,0.07)";
+      ctx.lineWidth = on && lit ? 1.6 : 1;
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    }
+    for(const n of nodes){
+      const dim = lit && !lit.has(n);
+      const color = colorOf(n.chapter);
+      ctx.save();
+      ctx.globalAlpha = dim ? 0.18 : 1;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = n.hub ? 22 : 13;
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.beginPath(); ctx.arc(n.x - n.r * 0.28, n.y - n.r * 0.28, n.r * 0.34, 0, Math.PI * 2); ctx.fill();
+      if(n.entry?.mastery === "weak" || n.entry?.mastery === "known" || (n.entry && !n.entry.verified)){
+        ctx.strokeStyle = n.entry.mastery === "weak" ? "#fb923c" : n.entry.mastery === "known" ? "#4ade80" : "rgba(226,232,240,0.75)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash(n.entry.verified ? [] : [3, 3]);
+        ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 4.5, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      const label = n.label.length > 12 ? n.label.slice(0, 12) + "…" : n.label;
+      ctx.font = n.hub ? "700 13px system-ui, sans-serif" : "12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(10,13,29,0.88)";
+      ctx.strokeText(label, n.x, n.y + n.r + 15);
+      ctx.fillStyle = n.hub ? "#f1f5f9" : "rgba(226,232,240,0.92)";
+      ctx.fillText(label, n.x, n.y + n.r + 15);
+      ctx.restore();
+    }
+  }
+  tick();
 }
 
 /* ---------- 条目增删改 ---------- */
@@ -756,6 +912,8 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-open-quiz]")){ openQuiz(); return; }
   if(t.closest("[data-open-bank]")){ openBank(); return; }
   if(t.closest("[data-open-graph]")){ view = {type:"graph"}; render(); return; }
+  const graphSub = t.closest("[data-graph-subject]");
+  if(graphSub){ graphSubject = graphSub.dataset.graphSubject; render(); return; }
   const bankOpen = t.closest("[data-bank-open]");
   if(bankOpen){ view = {type:"bankDetail", id:bankOpen.dataset.bankOpen}; render(); window.scrollTo({top:0}); return; }
   const bankDl = t.closest("[data-bank-download]");

@@ -234,3 +234,4 @@ html[data-theme="dark"] .btn.primary{color:#0b1220}
 .graph-node{cursor:pointer}
 .graph-node text,.graph-subject text{font-size:12px;fill:var(--fg)}
 .graph-subject text{font-weight:700;font-size:14px}
+.graph-canvas{width:100%;display:block;border-radius:14px;border:1px solid var(--border);box-shadow:0 10px 34px rgba(10,13,29,.28);touch-action:none;cursor:grab}
