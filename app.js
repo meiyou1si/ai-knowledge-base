@@ -219,7 +219,11 @@ function renderHome(){
   const stars = entries.filter(e => e.tag === "star").length;
   let html = `<h1>科目总览</h1>
     <div class="stats">共 ${entries.length} 条 · ★ 我问过的 ${stars} · ☆ AI 补充重点 ${entries.length - stars} · ${map.size} 个科目</div>`;
-  if(!entries.length) html += `<div class="empty">还没有知识点。点右上角「向 AI 提问」，或「新增条目」手动添加。</div>`;
+  if(!entries.length) html += `<div class="empty">还没有知识点。点一个示例问题开始，或「新增条目」手动添加。
+    <div class="row" style="justify-content:center">
+      ${["什么是租赁负债？","协方差和相关系数有什么区别？","矛盾的普遍性与特殊性怎么理解？"].map(q =>
+        `<button class="btn small" data-sample-q="${q}">${q}</button>`).join("")}
+    </div></div>`;
   const recent = [...entries].sort((a,b) => (b.updatedAt||0) - (a.updatedAt||0)).slice(0, 5);
   if(recent.length){
     html += `<h2 class="home-h2">最近更新</h2>` + recent.map(e =>
@@ -270,10 +274,16 @@ function entryHtml(e){
   </article>`;
 }
 
+const SUBJECT_COLORS = ["#2563eb","#0f766e","#b45309","#7c3aed","#be185d","#0369a1","#4d7c0f","#a16207"];
+function subjectColor(name){
+  let h = 0; for(const c of name) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return SUBJECT_COLORS[h % SUBJECT_COLORS.length];
+}
 function renderSubject(subject){
   const chapters = subjects().get(subject);
   if(!chapters){ view = {type:"home"}; renderHome(); return; }
   const all = [...chapters.values()].flat();
+  document.documentElement.style.setProperty("--subject-color", subjectColor(subject));
   let html = `<div class="breadcrumb"><button data-home="1">首页</button> / <button data-crumb-subject="${esc(subject)}">${esc(subject)}</button>${currentChapter ? ` / <button data-crumb-chapter="${esc(currentChapter)}">${esc(currentChapter)}</button>` : ""}</div>
     <h1>${esc(subject)}</h1>
     <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
@@ -577,6 +587,8 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const sampleQ = t.closest("[data-sample-q]");
+  if(sampleQ){ $("#askPanel").hidden = false; $("#askInput").value = sampleQ.dataset.sampleQ; $("#askInput").focus(); return; }
   const crumbS = t.closest("[data-crumb-subject]");
   if(crumbS){ currentChapter = null; openSubject(crumbS.dataset.crumbSubject); return; }
   const crumbC = t.closest("[data-crumb-chapter]");
@@ -887,6 +899,9 @@ $("#onboardSettings").addEventListener("click", () => {
   fillSettings();
   $("#settingsPanel").hidden = false;
 });
+$("#mNavDir").addEventListener("click", () => { $("#sidebar").classList.add("open"); $("#drawerMask").hidden = false; });
+$("#mNavSearch").addEventListener("click", () => { window.scrollTo({top:0, behavior:"smooth"}); $("#searchInput").focus(); });
+$("#mNavAsk").addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
 $("#askBtn").addEventListener("click", () => { $("#askPanel").hidden = false; $("#askInput").focus(); });
 $("#askSubmit").addEventListener("click", () => {
   const q = $("#askInput").value.trim();
