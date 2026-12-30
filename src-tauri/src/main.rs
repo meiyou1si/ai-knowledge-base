@@ -144,7 +144,7 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = "<script>window.akbVersion='0.3.0';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = "<script>window.akbVersion='0.3.1';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
@@ -317,7 +317,7 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.0"},
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.1"},
                 "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),

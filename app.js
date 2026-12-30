@@ -1334,24 +1334,6 @@ async function ghPush(silent = false){
 $("#ghPullBtn").addEventListener("click", ghPull);
 $("#ghPushBtn").addEventListener("click", ghPush);
 
-/* 手动导入（兜底） */
-$("#manualImportSubmit").addEventListener("click", () => {
-  const status = $("#manualImportStatus");
-  status.className = "ask-status";
-  try{
-    const list = parseAiEntries($("#manualImportInput").value);
-    const saved = list.map(upsertEntry);
-    render();
-    status.textContent = `已入库 ${saved.length} 条，正在跳转…`;
-    setTimeout(() => {
-      $("#manualImportPanel").hidden = true;
-      openSubject(saved[0].subject, saved[0].chapter, saved[0].id);
-    }, 500);
-  }catch(err){
-    status.className = "ask-status err";
-    status.textContent = "导入失败：" + err.message;
-  }
-});
 
 /* 首次使用三步引导 */
 function closeOnboard(){
