@@ -114,7 +114,7 @@ fn start_server() -> u16 {
                 ("Get", "/") | ("Get", "/index.html") => {
                     let inject = "<script>window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
-                        INDEX_HTML.replace("</body>", &format!("{inject}</body>")));
+                        INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
                 ("Get", "/app.js") => respond(req, 200, "text/javascript; charset=utf-8", APP_JS.into()),
                 ("Get", "/style.css") => respond(req, 200, "text/css; charset=utf-8", STYLE_CSS.into()),
