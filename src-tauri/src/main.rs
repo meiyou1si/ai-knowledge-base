@@ -64,9 +64,18 @@ fn connect_codex() -> String {
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
     let file = PathBuf::from(home).join(".codex").join("config.toml");
     let old = std::fs::read_to_string(&file).unwrap_or_default();
-    if old.contains("[mcp_servers.ai-knowledge-base]") {
+    if old.contains("[mcp_servers.ai-knowledge-base]") && old.contains(&exe_path()) {
         return "Codex 已关联过。重开 Codex 后问一个知识点试试。".into();
     }
+    // 移除旧的同名配置段（可能是之前手动部署的旧版 MCP），换成本客户端
+    let mut kept: Vec<&str> = Vec::new();
+    let mut skipping = false;
+    for line in old.lines() {
+        let t = line.trim();
+        if t.starts_with('[') { skipping = t == "[mcp_servers.ai-knowledge-base]"; }
+        if !skipping { kept.push(line); }
+    }
+    let old = kept.join("\n");
     if let Some(parent) = file.parent() { let _ = std::fs::create_dir_all(parent); }
     backup(&file);
     let block = format!(
@@ -82,7 +91,7 @@ fn connect_claude() -> String {
     let file = PathBuf::from(base).join("Claude").join("claude_desktop_config.json");
     let mut cfg: Value = std::fs::read_to_string(&file).ok()
         .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
-    if cfg.pointer("/mcpServers/ai-knowledge-base").is_some() {
+    if cfg.pointer("/mcpServers/ai-knowledge-base/command").and_then(|v| v.as_str()) == Some(exe_path().as_str()) {
         return "Claude Desktop 已关联过。重开 Claude 后问一个知识点试试。".into();
     }
     if let Some(parent) = file.parent() { let _ = std::fs::create_dir_all(parent); }
