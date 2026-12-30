@@ -64,7 +64,7 @@ html[data-theme="dark"] mark{background:#6b5d1e}
 .main{flex:1;min-width:0;padding:24px 32px 80px}
 .main h1{font-size:24px;margin:0 0 6px}
 .stats{color:var(--muted);margin-bottom:18px}
-.subject-row{display:flex;align-items:baseline;gap:10px;width:100%;text-align:left;padding:16px 4px;border-bottom:1px solid var(--border)}
+.subject-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;width:100%;text-align:left;padding:16px 4px;border-bottom:1px solid var(--border)}
 .subject-row:hover{background:var(--soft)}
 .subject-row .name{font-size:19px;font-weight:700}
 .subject-row .meta{color:var(--muted);font-size:13px}
@@ -74,6 +74,7 @@ html[data-theme="dark"] mark{background:#6b5d1e}
 .chapter-title{font-size:19px;margin:34px 0 4px;padding-top:8px;scroll-margin-top:calc(var(--topbar-h) + 14px)}
 .entry{padding:16px 2px;border-bottom:1px solid var(--border);scroll-margin-top:calc(var(--topbar-h) + 14px)}
 .entry.flash{background:var(--soft)}
+.chapter-title.flash{background:var(--soft);border-radius:6px}
 .entry h3{margin:0 0 2px;font-size:16.5px}
 .entry .meta{color:var(--muted);font-size:12.5px;margin-bottom:6px}
 .entry p{margin:6px 0;white-space:pre-wrap}
@@ -117,7 +118,9 @@ label.checkbox input{width:auto;margin:0}
 
 @media (max-width:820px){
   .only-mobile{display:inline-block}
-  .brand{font-size:15px}
+  .brand{font-size:15px;white-space:nowrap}
+  .topbar{gap:6px;padding:0 10px}
+  .search-wrap{min-width:0;flex:1}
   #askBtn{padding:6px 10px;white-space:nowrap}
   .sidebar{position:fixed;top:0;left:0;z-index:56;height:100vh;width:82vw;max-width:320px;background:var(--bg);
     transform:translateX(-105%);transition:transform .2s}

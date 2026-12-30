@@ -7,6 +7,9 @@ const LS_ENTRIES = "akb_entries_v1";
 const LS_SETTINGS = "akb_settings_v1";
 const LS_THEME = "akb_theme";
 const LS_ONBOARDED = "akb_onboarded";
+const LS_SAMPLE_VERSION = "akb_sample_version";
+const SAMPLE_VERSION = 2;
+const OLD_SAMPLE_TITLES = ["函数的定义","单调性判断","期望与方差","内存与硬盘的区别","HTTP 与 HTTPS","借贷记账法","资产负债表与利润表的区别","存货发出计价方法","矛盾的普遍性与特殊性","实事求是思想路线","社会主义核心价值观"];
 
 const SAMPLE = [
   {subject:"数学",chapter:"第1章 函数",title:"函数的定义",tag:"star",
@@ -41,7 +44,26 @@ const SAMPLE = [
    formula:"",pitfalls:"实事求是与解放思想、与时俱进、求真务实是统一的整体，不要割裂理解。",source:"示例数据（备考模板）"},
   {subject:"考研政治",chapter:"第3章 思想道德与法治",title:"社会主义核心价值观",tag:"plus",
    content:"社会主义核心价值观分三个层面：国家层面倡导富强、民主、文明、和谐；社会层面倡导自由、平等、公正、法治；公民个人层面倡导爱国、敬业、诚信、友善。三个层面相互联系、相互贯通，是社会主义核心价值体系的高度凝练和集中表达。",
-   formula:"",pitfalls:"注意区分三个层面的对应词，考试常以错位搭配的方式设陷阱。",source:"示例数据（备考模板）"}
+   formula:"",pitfalls:"注意区分三个层面的对应词，考试常以错位搭配的方式设陷阱。",source:"示例数据（备考模板）"},
+  {subject:"会计",chapter:"第4章 租赁",title:"租赁负债与使用权资产的初始计量",tag:"star",
+   content:"承租人在租赁期开始日确认使用权资产和租赁负债。租赁负债按尚未支付的租赁付款额现值计量，租赁付款额包括固定付款额减租赁激励、取决于指数或比率的可变付款额、合理确定将行使的购买选择权行权价、终止租赁罚款以及担保余值下预计应支付的款项。使用权资产成本=租赁负债初始金额+预付租金-租赁激励+初始直接费用+预计复原成本。无预付、激励和初始直接费用时，两者初始金额相等。",
+   formula:"\\text{租赁负债}=\\sum \\frac{\\text{租赁付款额}}{(1+r)^t}",pitfalls:"担保余值按预计应支付的款项计入，而不是担保余值全额；后续每期利息=期初租赁负债余额×折现率，计入财务费用。",source:"示例数据（备考模板）"},
+  {subject:"会计",chapter:"第5章 收入",title:"收入确认五步法",tag:"plus",
+   content:"收入确认五步法：①识别与客户订立的合同；②识别合同中的单项履约义务；③确定交易价格；④将交易价格分摊至各单项履约义务；⑤在履行履约义务时确认收入。判断在某一时段内还是某一时点履行，决定收入确认的时点与方式。",
+   formula:"",pitfalls:"交易价格不含代第三方收取的款项和预期退还客户的款项；可变对价要受不发生重大转回的限制。",source:"示例数据（备考模板）"},
+  {subject:"数学",chapter:"第3章 线性代数",title:"特征值与特征向量",tag:"star",
+   content:"若非零向量 x 满足 Ax=λx，则 λ 为矩阵 A 的特征值，x 为对应特征向量。特征值由特征方程 |λE-A|=0 求解。n 阶矩阵有 n 个特征值（重根按重数计），特征值之和等于矩阵的迹，特征值之积等于矩阵的行列式。",
+   formula:"|\\lambda E-A|=0,\\quad Ax=\\lambda x\\ (x\\ne 0)",pitfalls:"特征向量必须是非零向量；不同特征值的特征向量线性无关。",source:"示例数据"},
+  {subject:"数学",chapter:"第2章 概率",title:"协方差与相关系数",tag:"plus",
+   content:"协方差刻画两个随机变量同向或反向变化的程度，相关系数是协方差的标准化，取值在 [-1,1] 之间。相关系数为 0 只说明不相关（无线性关系），不能推出相互独立；相互独立则一定不相关。",
+   formula:"\\rho_{XY}=\\frac{\\operatorname{Cov}(X,Y)}{\\sqrt{D(X)}\\,\\sqrt{D(Y)}}",pitfalls:"独立 ⇒ 不相关，不相关 ⇏ 独立；正态分布下不相关与独立等价。",source:"示例数据"},
+  {subject:"计算机常识",chapter:"第3章 数据结构",title:"时间复杂度与大 O 表示法",tag:"plus",
+   content:"时间复杂度刻画算法运行时间随输入规模 n 增长的趋势，大 O 表示法只保留最高阶项并忽略常数系数。常见量级由小到大：O(1) < O(log n) < O(n) < O(n log n) < O(n²) < O(2ⁿ)。比较算法时先看量级，量级相同再看常数和实际场景。",
+   formula:"T(n)=O(f(n))",pitfalls:"大 O 是上界估计，不等于实际运行时间；空间复杂度需单独评估。",source:"示例数据"},
+  {subject:"考研政治",chapter:"第4章 中国近现代史纲要",title:"新民主主义革命的总路线",tag:"plus",
+   content:"新民主主义革命总路线：无产阶级领导的，人民大众的，反对帝国主义、封建主义和官僚资本主义的革命。革命对象是帝国主义、封建主义、官僚资本主义；革命动力包括工人阶级、农民阶级、城市小资产阶级和民族资产阶级；领导力量是无产阶级及其政党。",
+   formula:"",pitfalls:"民族资产阶级既有革命性又有妥协性，是革命动力之一，不要与官僚资产阶级混淆。",source:"示例数据（备考模板）",verified:false}
+
 ];
 
 const PROVIDERS = {
@@ -115,10 +137,24 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 function loadEntries(){
   try{
     const raw = localStorage.getItem(LS_ENTRIES);
-    if(raw) return JSON.parse(raw).map(e => ({...e, verified:e.verified === true}));
+    if(raw){
+      let list = JSON.parse(raw).map(e => ({...e, verified:e.verified === true}));
+      /* 示例版本迁移：旧版内置示例升级为新版，用户自增/修改的条目保留 */
+      if(Number(localStorage.getItem(LS_SAMPLE_VERSION) || 1) < SAMPLE_VERSION){
+        const kept = list.filter(e => !(String(e.source || "").startsWith("示例数据") && OLD_SAMPLE_TITLES.includes(e.title)));
+        const keptTitles = new Set(kept.map(e => e.subject + "/" + e.title));
+        const fresh = SAMPLE.filter(e => !keptTitles.has(e.subject + "/" + e.title))
+          .map(e => ({...e, verified:e.verified ?? true, id:uid(), updatedAt:Date.now()}));
+        list = kept.concat(fresh);
+        localStorage.setItem(LS_ENTRIES, JSON.stringify(list));
+        localStorage.setItem(LS_SAMPLE_VERSION, String(SAMPLE_VERSION));
+      }
+      return list;
+    }
   }catch(e){/* 损坏则用示例 */}
   const seeded = SAMPLE.map(e => ({...e, verified:e.verified ?? true, id:uid(), updatedAt:Date.now()}));
   localStorage.setItem(LS_ENTRIES, JSON.stringify(seeded));
+  localStorage.setItem(LS_SAMPLE_VERSION, String(SAMPLE_VERSION));
   return seeded;
 }
 function saveEntries(){ localStorage.setItem(LS_ENTRIES, JSON.stringify(entries)); }
@@ -251,14 +287,25 @@ function openSubject(subject, chapter, entryId){
   view = {type:"subject", subject};
   expanded.add(subject);
   tagFilter = "all";
+  if(chapter) currentChapter = chapter;
   render();
   closeDrawer();
   requestAnimationFrame(() => {
-    const target = entryId ? document.getElementById("entry-" + entryId)
-      : chapter ? document.getElementById("chapter-" + chapter) : null;
+    const chapterEl = chapter ? document.getElementById("chapter-" + chapter) : null;
+    const target = entryId ? document.getElementById("entry-" + entryId) : chapterEl;
     if(target){
-      target.scrollIntoView({behavior:"smooth", block:"start"});
-      if(entryId){ target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1800); }
+      /* 按顶栏高度计算落点；页面不足一屏滚不动时靠高亮给出明确反馈 */
+      const topbarH = document.querySelector(".topbar")?.offsetHeight || 56;
+      const y = target.getBoundingClientRect().top + window.scrollY - topbarH - 14;
+      window.scrollTo({top:Math.max(y, 0), behavior:"smooth"});
+      const flashEls = [chapterEl, target].filter(Boolean);
+      if(chapterEl && !entryId){
+        const first = chapterEl.nextElementSibling;
+        if(first && first.classList.contains("entry")) flashEls.push(first);
+      }
+      flashEls.forEach(el => el.classList.add("flash"));
+      setTimeout(() => flashEls.forEach(el => el.classList.remove("flash")), 1800);
+      if(chapter) renderDir();
     } else window.scrollTo({top:0});
   });
 }
