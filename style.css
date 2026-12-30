@@ -129,7 +129,7 @@ label.checkbox input{width:auto;margin:0}
 }
 
 /* 第一批前端优化：阅读体验 */
-#readProgress{position:fixed;top:0;left:0;height:2px;width:0;background:var(--accent);z-index:70}
+#readProgress{position:fixed;top:0;left:0;height:3px;width:0;background:var(--accent);z-index:70;box-shadow:0 0 0 1px var(--border)}
 .main{max-width:820px;line-height:1.75}
 .entry{border:1px solid var(--border);border-radius:8px;padding:16px 18px;margin:12px 0}
 .entry h3 .tag-badge{font-size:12px}
