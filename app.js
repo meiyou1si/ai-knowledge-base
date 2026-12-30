@@ -212,6 +212,13 @@ function loadEntries(){
   localStorage.setItem(LS_SAMPLE_VERSION, String(SAMPLE_VERSION));
   return seeded;
 }
+let deletedIds = (() => { try{ return JSON.parse(localStorage.getItem("akb_deleted_ids")) || []; }catch(e){ return []; } })();
+function recordDeleted(ids){
+  const now = Date.now();
+  for(const id of ids) if(id && !deletedIds.some(d => d.id === id)) deletedIds.push({id, deletedAt:now});
+  deletedIds = deletedIds.slice(-500);
+  localStorage.setItem("akb_deleted_ids", JSON.stringify(deletedIds));
+}
 function saveEntries(){
   try{ const prev = localStorage.getItem(LS_ENTRIES); if(prev) localStorage.setItem("akb_entries_backup", prev); }catch(e){}
   localStorage.setItem(LS_ENTRIES, JSON.stringify(entries));
@@ -1135,7 +1142,7 @@ $("#entryForm").addEventListener("submit", e => {
 });
 $("#entryDelete").addEventListener("click", () => {
   if(!confirm("确定删除这条知识点？")) return;
-  entries = entries.filter(e => e.id !== $("#fId").value);
+  recordDeleted([$("#fId").value]); entries = entries.filter(e => e.id !== $("#fId").value);
   saveEntries(); $("#entryPanel").hidden = true; render();
 });
 $("#exportJsonBtn").addEventListener("click", () => {
@@ -1153,6 +1160,7 @@ $("#importJsonInput").addEventListener("change", async e => {
     let n = 0;
     for(const item of list){
       if(item.subject && item.chapter && item.title && item.content){
+        if(item.id && deletedIds.some(d => d.id === item.id && (d.deletedAt || 0) >= (item.updatedAt || 0))) continue;
         const sameId = item.id && entries.find(e => e.id === item.id);
         if(sameId && (sameId.updatedAt || 0) >= (item.updatedAt || 0)) continue; /* 本地更新，不被旧版覆盖 */
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
@@ -1230,7 +1238,8 @@ function ghConfig(collect = true){
   if(!token) throw new Error("请先填 GitHub 令牌（建议细粒度令牌，只授权该仓库 Contents 读写）");
   const quizPath = path.replace(/\.json$/i, "") + "-quiz.json";
   const urlFor = fp => `https://api.github.com/repos/${repo}/contents/${fp.split("/").map(encodeURIComponent).join("/")}`;
-  return {repo, branch, path, quizPath, token, url:urlFor(path), quizUrl:urlFor(quizPath)};
+  const deletedPath = path.replace(/\.json$/i, "") + "-deleted.json";
+  return {repo, branch, path, quizPath, deletedPath, token, url:urlFor(path), quizUrl:urlFor(quizPath), deletedUrl:urlFor(deletedPath)};
 }
 function ghHeaders(token){
   return {Authorization:"Bearer " + token, Accept:"application/vnd.github+json"};
@@ -1270,6 +1279,7 @@ async function ghPull(silent = false){
     suppressAutoSync = true;
     for(const item of list){
       if(item.subject && item.chapter && item.title && item.content){
+        if(item.id && deletedIds.some(d => d.id === item.id && (d.deletedAt || 0) >= (item.updatedAt || 0))) continue;
         const sameId = item.id && entries.find(e => e.id === item.id);
         if(sameId && (sameId.updatedAt || 0) >= (item.updatedAt || 0)) continue; /* 本地更新，不被旧版覆盖 */
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
@@ -1277,6 +1287,17 @@ async function ghPull(silent = false){
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "GitHub 同步",
           sourceUrl:item.sourceUrl || ""});
         n++;
+      }
+    }
+    const dResp = await fetch(`${cfg.deletedUrl}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
+    if(dResp.ok){
+      const dParsed = JSON.parse(base64ToUtf8((await dResp.json()).content || ""));
+      if(Array.isArray(dParsed)){
+        for(const d of dParsed){
+          if(!deletedIds.some(x => x.id === d.id)) deletedIds.push(d);
+          entries = entries.filter(e => !(e.id === d.id && (e.updatedAt || 0) <= (d.deletedAt || 0)));
+        }
+        localStorage.setItem("akb_deleted_ids", JSON.stringify(deletedIds.slice(-500)));
       }
     }
     let qn = 0;
@@ -1329,6 +1350,19 @@ async function ghPush(silent = false){
       })
     });
     if(!qResp.ok) throw new Error("题库文件推送失败：" + ghError(qResp.status));
+    let dSha;
+    const dHead = await fetch(`${cfg.deletedUrl}?ref=${encodeURIComponent(cfg.branch)}`, {headers:ghHeaders(cfg.token)});
+    if(dHead.ok) dSha = (await dHead.json()).sha;
+    await fetch(cfg.deletedUrl, {
+      method:"PUT",
+      headers:{...ghHeaders(cfg.token), "Content-Type":"application/json"},
+      body:JSON.stringify({
+        message:"Update deleted entries",
+        content:utf8ToBase64(JSON.stringify(deletedIds, null, 2)),
+        branch:cfg.branch,
+        ...(dSha ? {sha:dSha} : {})
+      })
+    });
     if(!silent) status.textContent = `推送完成，${entries.length} 条知识点写入 ${cfg.path}，${quizBank.length} 套题库写入 ${cfg.quizPath}（不含设置与令牌）。`;
   }catch(err){
     if(!silent){ status.className = "ask-status err"; status.textContent = "推送失败：" + err.message; }

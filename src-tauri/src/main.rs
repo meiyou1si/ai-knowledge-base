@@ -38,7 +38,7 @@ fn load_array(path: &PathBuf) -> Vec<Value> {
 }
 fn save_array(path: &PathBuf, data: &Vec<Value>) {
     if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
-    let _ = std::fs::copy(path, path.with_extension("json.bak"));
+    rotate_backups(path);
     let tmp = path.with_extension("json.tmp");
     if std::fs::write(&tmp, serde_json::to_string_pretty(data).unwrap_or("[]".into())).is_ok() {
         let _ = std::fs::rename(&tmp, path);
@@ -155,7 +155,7 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = "<script>window.akbVersion='0.3.2';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = "<script>window.akbVersion='0.3.3';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
@@ -374,7 +374,7 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.2"},
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.3"},
                 "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),
