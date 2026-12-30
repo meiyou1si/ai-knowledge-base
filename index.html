@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Knowledge Base · AI 知识点总结库</title>
-<link rel="stylesheet" href="style.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <!-- KaTeX：公式教科书排版。CDN 不可用时自动降级为纯文本公式，不乱码。 -->
@@ -32,12 +32,6 @@
     <nav id="dirNav"></nav>
     <div class="sidebar-foot">
       <button id="addEntryBtn" class="btn block">＋ 新增条目</button>
-      <div class="row">
-        <button id="exportJsonBtn" class="btn small">导出 JSON</button>
-        <label class="btn small file-label">导入 JSON<input id="importJsonInput" type="file" accept=".json,application/json" hidden></label>
-        <button id="exportMdBtn" class="btn small">导出 Markdown</button>
-      </div>
-      <button id="manualImportLink" class="small-link">手动导入（兜底）</button>
     </div>
   </aside>
   <div id="drawerMask" class="drawer-mask" hidden></div>
@@ -98,7 +92,7 @@
       </div>
       <div id="connectStatus" class="ask-status"></div>
     </div>
-    <div class="settings-section">
+    <div class="settings-section" id="ghSyncSection">
       <h3>GitHub 同步（可选）</h3>
       <p class="hint">把条目存到你自己的 GitHub 仓库文件里，换设备时拉取合并。导出的 JSON / Markdown 只含条目，不含设置和令牌。</p>
       <label>仓库（owner/repo）<input id="ghRepo" type="text" placeholder="如：yourname/knowledge-base"></label>
@@ -112,6 +106,16 @@
         <button id="ghPushBtn" class="btn">推送到 GitHub</button>
       </div>
       <div id="ghStatus" class="ask-status"></div>
+    </div>
+    <div class="settings-section">
+      <h3>备份与迁移</h3>
+      <p class="hint">导出 JSON 可备份或换设备迁移；导入会与现有条目合并。</p>
+      <div class="row">
+        <button id="exportJsonBtn" class="btn">导出 JSON</button>
+        <label class="btn file-label">导入 JSON<input id="importJsonInput" type="file" accept=".json,application/json" hidden></label>
+        <button id="exportMdBtn" class="btn">导出 Markdown</button>
+      </div>
+      <div class="row" id="clearSampleRow" hidden><button id="clearSampleBtn" class="btn danger">清除示例条目</button></div>
     </div>
     <div class="row end"><button id="clearSecrets" class="btn danger">清除密钥与令牌</button><button id="settingsSave" class="btn primary">保存设置</button></div>
   </div>
@@ -159,16 +163,6 @@
   </div>
 </div>
 
-<!-- 手动导入（兜底） -->
-<div id="manualImportPanel" class="modal" hidden>
-  <div class="modal-card">
-    <div class="modal-head"><h2>手动导入（兜底）</h2><button class="icon-btn" data-close="manualImportPanel">✕</button></div>
-    <p class="hint">正常情况请用「向 AI 提问」。这里是兜底入口：把其他 AI 返回的 JSON 文本粘贴进来解析入库，支持 <code>{"entries":[…]}</code> 或条目数组两种格式。</p>
-    <textarea id="manualImportInput" rows="8" placeholder='{"entries":[{"subject":"科目","chapter":"章节","title":"标题","content":"内容"}]}'></textarea>
-    <div id="manualImportStatus" class="ask-status"></div>
-    <div class="row end"><button id="manualImportSubmit" class="btn primary">解析入库</button></div>
-  </div>
-</div>
 
 <nav id="mobileNav" class="mobile-nav">
   <button id="mNavDir">目录</button>
@@ -176,6 +170,6 @@
   <button id="mNavQuiz">AI 出题</button>
   <button id="mNavAsk">向 AI 提问</button>
 </nav>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 </body>
 </html>

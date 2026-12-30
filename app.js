@@ -422,7 +422,7 @@ function renderSubject(subject){
   document.documentElement.style.setProperty("--subject-color", subjectColor(subject));
   let html = `<div class="breadcrumb"><button data-home="1">首页</button> / <button data-crumb-subject="${esc(subject)}">${esc(subject)}</button>${currentChapter ? ` / <button data-crumb-chapter="${esc(currentChapter)}">${esc(currentChapter)}</button>` : ""}</div>
     <h1>${esc(subject)}</h1>
-    <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
+    <div class="stats">${all.length} 条 · ${chapters.size} 章 <button class="btn small danger" data-delete-subject="${esc(subject)}">删除科目</button></div>
     <div class="filter-bar">
       ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"],["weak","还不熟"]].map(([v,t]) =>
         `<button class="btn ${tagFilter===v?"on":""}" data-filter="${v}">${t}</button>`).join("")}
@@ -1335,11 +1335,6 @@ $("#ghPullBtn").addEventListener("click", ghPull);
 $("#ghPushBtn").addEventListener("click", ghPush);
 
 /* 手动导入（兜底） */
-$("#manualImportLink").addEventListener("click", () => {
-  $("#manualImportStatus").textContent = "";
-  $("#manualImportPanel").hidden = false;
-  closeDrawer();
-});
 $("#manualImportSubmit").addEventListener("click", () => {
   const status = $("#manualImportStatus");
   status.className = "ask-status";
@@ -1670,6 +1665,46 @@ $("#themeBtn").addEventListener("click", () =>
 
 if(window.akbDesktop){
   $("#desktopConnect").hidden = false;
+  $("#ghSyncSection").hidden = true;
+  $("#clearSampleRow").hidden = false;
+  const steps = document.querySelector(".onboard-steps");
+  if(steps) steps.innerHTML = `
+    <li><strong>两种用法二选一</strong>：在客户端里填自己的 AI 密钥提问，或关联你惯用的 Codex / Claude Desktop。</li>
+    <li><strong>关联 Codex</strong>：设置里点「关联 Codex」，重开 Codex 后问知识点会自动总结入库。</li>
+    <li><strong>打开就是库</strong>：知识点按科目章节整理，复习、出题、题库都在左侧目录。</li>`;
+  const hint = document.querySelector("#onboardPanel .hint");
+  if(hint) hint.textContent = "数据和密钥只存在你自己的电脑上。";
+  $("#clearSampleBtn").addEventListener("click", () => {
+    const before = entries.length;
+    entries = entries.filter(e => !String(e.source || "").startsWith("示例数据"));
+    saveEntries(); render();
+    alert(`已清除 ${before - entries.length} 条示例条目。`);
+  });
+  /* 窗口大小记忆 */
+  try{
+    const savedSize = JSON.parse(localStorage.getItem("akb_window_size") || "null");
+    if(savedSize && savedSize.w > 600 && savedSize.h > 400) window.resizeTo(savedSize.w, savedSize.h);
+  }catch(e){}
+  let sizeTimer = null;
+  window.addEventListener("resize", () => {
+    clearTimeout(sizeTimer);
+    sizeTimer = setTimeout(() => localStorage.setItem("akb_window_size",
+      JSON.stringify({w: window.outerWidth, h: window.outerHeight})), 500);
+  });
+  /* 更新检查 */
+  if(window.akbVersion){
+    fetch("https://api.github.com/repos/meiyou1si/ai-knowledge-base/releases/latest")
+      .then(r => r.ok ? r.json() : null)
+      .then(rel => {
+        if(!rel) return;
+        const latest = String(rel.tag_name || "").replace(/^v/, "");
+        const cur = window.akbVersion.split(".").map(Number);
+        const lat = latest.split(".").map(Number);
+        const newer = lat.some((v, i) => v > (cur[i] || 0) && lat.slice(0, i).every((x, j) => x === (cur[j] || 0)));
+        if(newer && confirm(`有新版本 v${latest}（当前 v${window.akbVersion}），去下载？`))
+          window.open(rel.html_url, "_blank");
+      }).catch(() => {});
+  }
   const bindConnect = (id, fn) => $(id).addEventListener("click", async () => {
     $("#connectStatus").textContent = "正在关联…";
     try{ $("#connectStatus").textContent = await fn(); }

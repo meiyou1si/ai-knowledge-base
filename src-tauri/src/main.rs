@@ -65,7 +65,8 @@ fn connect_codex() -> String {
     let file = PathBuf::from(home).join(".codex").join("config.toml");
     let old = std::fs::read_to_string(&file).unwrap_or_default();
     if old.contains("[mcp_servers.ai-knowledge-base]") && old.contains(&exe_path()) {
-        return "Codex 已关联过。重开 Codex 后问一个知识点试试。".into();
+        write_codex_agents_rule();
+        return "Codex 已关联，入库规则已更新。重开 Codex 后问一个知识点试试。".into();
     }
     // 移除旧的同名配置段（可能是之前手动部署的旧版 MCP），换成本客户端
     let mut kept: Vec<&str> = Vec::new();
@@ -82,10 +83,31 @@ fn connect_codex() -> String {
         "\n[mcp_servers.ai-knowledge-base]\ncommand = {:?}\nargs = [\"--mcp\"]\nenv = {{ KB_DATA_FILE = {:?} }}\n",
         exe_path(), entries_file().to_string_lossy().to_string());
     match std::fs::write(&file, old + &block) {
-        Ok(_) => "已关联 Codex（原配置已备份）。请重开 Codex，之后问知识点会自动总结入库，打开本客户端即可看到。".into(),
+        Ok(_) => { write_codex_agents_rule();
+            "已关联 Codex，并写入全局入库规则（原配置已备份）。请重开 Codex，之后问知识点会自动总结入库。".into() }
         Err(e) => format!("关联失败：{e}"),
     }
 }
+
+fn write_codex_agents_rule() {
+    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+    let file = PathBuf::from(home).join(".codex").join("AGENTS.md");
+    let old = std::fs::read_to_string(&file).unwrap_or_default();
+    let start = "<!-- ai-knowledge-base:start -->";
+    let end = "<!-- ai-knowledge-base:end -->";
+    let section = format!("{start}\n## AI 学习知识库入库规则\n\n只要用户的问题是知识性问题（概念、原理、公式、方法、对比辨析、题目考查的知识点），必须：先用 ai-knowledge-base 的 search_entries 检索已有条目，回答后调用 add_entry 把知识点总结入库，并简洁通知用户存了什么。不能只回答不入库。\n\n例子：问「什么是递延所得税资产」→ 入库；拍照发题问解法 → 把题目考查的知识点入库；追问细节 → 更新已有条目不新建；翻译、写邮件、问时间地点等办事/一次性信息 → 不入库。\n\n总结规则：分科目按章节、★问过的/☆补充重点、碎片知识系统化、口语化整理为规范书面语言、标注来源、公式用 LaTeX。\n{end}");
+    let new = if let (Some(a), Some(b)) = (old.find(start), old.find(end)) {
+        format!("{}{}{}", &old[..a], section, &old[b + end.len()..])
+    } else if old.trim().is_empty() {
+        section + "\n"
+    } else {
+        format!("{}\n\n{}\n", old.trim_end(), section)
+    };
+    if let Some(parent) = file.parent() { let _ = std::fs::create_dir_all(parent); }
+    backup(&file);
+    let _ = std::fs::write(&file, new);
+}
+
 fn connect_claude() -> String {
     let base = std::env::var("APPDATA").unwrap_or_default();
     let file = PathBuf::from(base).join("Claude").join("claude_desktop_config.json");
@@ -113,7 +135,8 @@ fn respond(req: tiny_http::Request, code: u16, ctype: &str, body: String) {
     let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header));
 }
 fn start_server() -> u16 {
-    let server = tiny_http::Server::http("127.0.0.1:0").expect("本地服务启动失败");
+    let server = (18765..18776).find_map(|port| tiny_http::Server::http(format!("127.0.0.1:{port}")).ok())
+        .expect("本地服务启动失败");
     let port = server.server_addr().to_ip().map(|a| a.port()).unwrap_or(0);
     std::thread::spawn(move || {
         for mut req in server.incoming_requests() {
@@ -121,7 +144,7 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = "<script>window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = "<script>window.akbVersion='0.3.0';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
@@ -271,6 +294,15 @@ fn tools_list() -> Value {
              "sourceUrl": {"type": "string"}}, "required": ["id"]}}
     ]})
 }
+
+const MCP_INSTRUCTIONS: &str = "你是用户的学习助手，用户装了 AI 学习知识库（本 MCP 服务）。\
+硬性规则：只要用户的问题是知识性问题，你必须在回答后调用 add_entry 把知识点总结入库，不能只回答不入库。\
+流程：先用 search_entries 检索已有条目 → 回答问题 → 调用 add_entry 入库（已有相似条目会自动合并更新）→ 简洁通知用户存了什么。\
+知识性问题包括：概念、原理、公式、方法、对比辨析、题目考查的知识点。\
+例子：问「什么是递延所得税资产」→ 入库；拍照发一道租赁题问怎么做 → 把租赁负债计量知识点入库（不是存题目原文）；\
+追问「那担保余值呢」→ 更新已有条目不新建；「帮我翻译这段话」「明天考试几点」「帮我写封邮件」→ 办事/一次性信息，不入库。\
+总结规则：分科目按章节、★问过的/☆补充重点、碎片知识系统化补齐框架、口语化整理为规范书面语言、标注来源、公式用 LaTeX。";
+
 fn run_mcp() {
     seed();
     let stdin = std::io::stdin();
@@ -285,7 +317,8 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.2.0"}
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.0"},
+                "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),
             "tools/list" => tools_list(),
