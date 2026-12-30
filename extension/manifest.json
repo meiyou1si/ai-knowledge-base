@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AI 学习知识库 · 存入知识库",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "在 ChatGPT、DeepSeek、Kimi、豆包等网页版 AI 里，一键把问答存入本机 AI 学习知识库客户端。",
   "permissions": ["activeTab"],
   "host_permissions": ["http://127.0.0.1:18765/*"],

@@ -1153,6 +1153,8 @@ $("#importJsonInput").addEventListener("change", async e => {
     let n = 0;
     for(const item of list){
       if(item.subject && item.chapter && item.title && item.content){
+        const sameId = item.id && entries.find(e => e.id === item.id);
+        if(sameId && (sameId.updatedAt || 0) >= (item.updatedAt || 0)) continue; /* 本地更新，不被旧版覆盖 */
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
           tag:item.tag === "plus" ? "plus" : "star", content:item.content,
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "导入",
@@ -1268,6 +1270,8 @@ async function ghPull(silent = false){
     suppressAutoSync = true;
     for(const item of list){
       if(item.subject && item.chapter && item.title && item.content){
+        const sameId = item.id && entries.find(e => e.id === item.id);
+        if(sameId && (sameId.updatedAt || 0) >= (item.updatedAt || 0)) continue; /* 本地更新，不被旧版覆盖 */
         upsertEntry({subject:item.subject, chapter:item.chapter, title:item.title,
           tag:item.tag === "plus" ? "plus" : "star", content:item.content,
           formula:item.formula || "", pitfalls:item.pitfalls || "", source:item.source || "GitHub 同步",
@@ -1647,7 +1651,6 @@ $("#themeBtn").addEventListener("click", () =>
 
 if(window.akbDesktop){
   $("#desktopConnect").hidden = false;
-  $("#ghSyncSection").hidden = true;
   $("#clearSampleRow").hidden = false;
   const steps = document.querySelector(".onboard-steps");
   if(steps) steps.innerHTML = `
@@ -1692,6 +1695,9 @@ if(window.akbDesktop){
     try{ $("#connectStatus").textContent = await fn(); }
     catch(e){ $("#connectStatus").textContent = "关联失败：" + e.message; }
   });
+  fetch("/api/ping").then(r => r.json()).then(d => {
+    $("#captureTokenHint").textContent = `浏览器插件配对：装好插件后自动配对（客户端 v${d.version}），无需手动填令牌。`;
+  }).catch(() => {});
   bindConnect("#connectCodex", () => window.akbDesktop.connectCodex());
   bindConnect("#connectClaude", () => window.akbDesktop.connectClaude());
 }
@@ -1699,7 +1705,7 @@ render();
 initLocalMode().then(() => {
   loadQuizBankFromIdb();
   /* 自动云同步：已配置仓库+令牌并开启自动同步时，打开页面自动拉取最新 */
-  if(!localMode && settings.autoSync && settings.github.repo && settings.github.token)
+  if(settings.autoSync && settings.github.repo && settings.github.token)
     ghPull(true).catch(() => {});
 });
 if(location.hash.startsWith("#entry-")){

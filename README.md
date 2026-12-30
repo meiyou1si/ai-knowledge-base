@@ -251,7 +251,6 @@ AI 总结入库时遵守 `rules/RULES.md`，核心几条：
 │   └── scripts/add-entry.mjs  # 条目写入脚本（无依赖，自动查重合并）
 ├── extension/          # 浏览器插件：网页版 AI 一键存入知识库
 ├── src-tauri/          # Tauri 桌面客户端（单程序含 MCP 模式）
-├── desktop/            # Electron 桌面客户端（旧版，包较大）
 ├── mcp-server/           # MCP 接口（Node.js，含 package.json）
 ├── serve.mjs             # 本地服务器：网页与 MCP 共用 data/entries.json（npm start）
 ├── package.json          # 根配置（npm start 起本地服务器，npm run mcp 启 MCP）

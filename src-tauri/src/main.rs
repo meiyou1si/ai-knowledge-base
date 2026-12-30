@@ -134,6 +134,17 @@ fn respond(req: tiny_http::Request, code: u16, ctype: &str, body: String) {
     let header = tiny_http::Header::from_bytes(&b"Content-Type"[..], ctype.as_bytes()).unwrap();
     let _ = req.respond(tiny_http::Response::from_string(body).with_status_code(code).with_header(header));
 }
+fn capture_token() -> String {
+    let file = data_dir().join("capture-token.txt");
+    if let Ok(v) = std::fs::read_to_string(&file) {
+        let v = v.trim().to_string();
+        if !v.is_empty() { return v; }
+    }
+    let token = format!("{:x}{:x}", now_ms(), std::process::id());
+    let _ = std::fs::create_dir_all(data_dir());
+    let _ = std::fs::write(&file, &token);
+    token
+}
 fn start_server() -> u16 {
     let server = (18765..18776).find_map(|port| tiny_http::Server::http(format!("127.0.0.1:{port}")).ok())
         .expect("本地服务启动失败");
@@ -144,7 +155,7 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = "<script>window.akbVersion='0.3.1';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = "<script>window.akbVersion='0.3.2';window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
@@ -166,12 +177,26 @@ fn start_server() -> u16 {
                         _ => respond(req, 400, "application/json", "{\"ok\":false}".into()),
                     }
                 }
+                ("Get", "/api/ping") => {
+                    /* 不带跨域头：普通网页读不到令牌，只有本机客户端页面和已授权插件能读 */
+                    respond(req, 200, "application/json; charset=utf-8",
+                        format!("{{\"ok\":true,\"version\":\"{}\",\"token\":\"{}\"}}",
+                            env!("CARGO_PKG_VERSION"), capture_token()));
+                }
                 ("Options", "/api/capture") => {
                     let h1 = tiny_http::Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]).unwrap();
                     let h2 = tiny_http::Header::from_bytes(&b"Access-Control-Allow-Headers"[..], &b"Content-Type"[..]).unwrap();
                     let _ = req.respond(tiny_http::Response::from_string("").with_status_code(204).with_header(h1).with_header(h2));
                 }
                 ("Post", "/api/capture") => {
+                    let given = req.headers().iter()
+                        .find(|h| h.field.as_str().to_ascii_lowercase() == "x-akb-token")
+                        .map(|h| h.value.as_str().to_string()).unwrap_or_default();
+                    if given != capture_token() {
+                        respond(req, 401, "application/json",
+                            "{\"ok\":false,\"error\":\"令牌不对，请在插件里重新配对\"}".into());
+                        continue;
+                    }
                     let mut body = String::new();
                     let _ = req.as_reader().take(2_000_000).read_to_string(&mut body);
                     let v: Value = serde_json::from_str(&body).unwrap_or(json!({}));
@@ -349,7 +374,7 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.1"},
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.2"},
                 "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),
