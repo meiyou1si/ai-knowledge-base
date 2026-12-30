@@ -92,6 +92,14 @@ Cursor 配置（项目根目录 `.muse/mcp.json`）：
 }
 ```
 
+Codex 配置（`~/.codex/config.toml`，路径换成你机器上的绝对路径；也可以用命令 `codex mcp add ai-knowledge-base -- node /绝对路径/mcp-server/index.js`）：
+
+```toml
+[mcp_servers.ai-knowledge-base]
+command = "node"
+args = ["/绝对路径/mcp-server/index.js"]
+```
+
 其他支持 MCP 的客户端同理：把启动命令填为 `node /绝对路径/mcp-server/index.js`。想把数据写到别处，可在配置里加环境变量 `KB_DATA_FILE` 指定 `entries.json` 路径。
 
 ### 方式三：Skill 技能包（装到你的 agent 里，自动触发）
