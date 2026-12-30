@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>AI Knowledge Base · AI 知识点总结库</title>
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <!-- KaTeX：公式教科书排版。CDN 不可用时自动降级为纯文本公式，不乱码。 -->
@@ -68,8 +68,8 @@
     <div class="modal-head"><h2>AI 设置（自带密钥 BYOK）</h2><button class="icon-btn" data-close="settingsPanel">✕</button></div>
     <label>服务商预设
       <select id="providerPreset">
-        <option value="zhipu">智谱 GLM（免费模型，推荐）</option>
-        <option value="siliconflow">硅基流动 SiliconFlow（免费模型）</option>
+        <option value="siliconflow">硅基流动 SiliconFlow（免费模型，推荐）</option>
+        <option value="zhipu">智谱 GLM（免费，网页直连受限）</option>
         <option value="deepseek">DeepSeek（低价，国内可用）</option>
         <option value="qwen">通义千问（新用户免费额度）</option>
         <option value="ollama">Ollama 本地（免费，需本机运行）</option>
@@ -137,7 +137,7 @@
   <div class="modal-card">
     <div class="modal-head"><h2>三步开始使用</h2><button class="icon-btn" id="onboardClose" aria-label="关闭引导">✕</button></div>
     <ol class="onboard-steps">
-      <li><strong>选免费 API</strong>：推荐智谱 GLM 免费模型（glm-4-flash），国内可用、不花钱；设置里也有硅基流动、通义千问等免费/低价选项。</li>
+      <li><strong>选免费 API</strong>：推荐硅基流动免费模型，国内可用、不花钱、支持网页直连；设置里也有通义千问、DeepSeek 等免费/低价选项。</li>
       <li><strong>去申请密钥</strong>：按设置页里对应服务商的引导，注册账号、在控制台创建 API 密钥并复制。</li>
       <li><strong>填入设置并提问</strong>：把密钥粘贴到设置里保存，然后点「向 AI 提问」，知识性问题会自动总结成条目入库。</li>
     </ol>
@@ -166,6 +166,6 @@
   <button id="mNavQuiz">AI 出题</button>
   <button id="mNavAsk">向 AI 提问</button>
 </nav>
-<script src="app.js?v=21"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>

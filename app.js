@@ -69,12 +69,12 @@ const SAMPLE = [
 
 const PROVIDERS = {
   zhipu:{base:"https://open.bigmodel.cn/api/paas/v4",model:"glm-4-flash",
-    guide:`<strong>智谱 GLM（免费，推荐）</strong>：glm-4-flash 模型免费使用。
+    guide:`<strong>智谱 GLM（免费，但网页直连受限）</strong>：glm-4-flash 模型免费使用。注意：智谱接口未开放浏览器跨域访问，在网页版里直接调用会被浏览器拦截（报 Failed to fetch）；网页版请优先用硅基流动等支持网页直连的服务商，智谱更适合本地/MCP 场景。
       <ol><li>打开 <a href="https://open.bigmodel.cn/" target="_blank" rel="noopener">open.bigmodel.cn</a>，用手机号注册并登录；</li>
       <li>进入控制台，找到「API Keys」，点击创建并复制密钥；</li>
       <li>把密钥粘贴到下方「API 密钥」，保存即可提问。</li></ol>`},
   siliconflow:{base:"https://api.siliconflow.cn/v1",model:"Qwen/Qwen2.5-7B-Instruct",
-    guide:`<strong>硅基流动 SiliconFlow（免费模型）</strong>：平台提供多个免费模型，模型名以平台免费模型列表为准，下方填的是示例 Qwen/Qwen2.5-7B-Instruct，若不可用请换成列表里的免费模型名。
+    guide:`<strong>硅基流动 SiliconFlow（免费模型，推荐）</strong>：支持网页直连，平台提供多个免费模型，模型名以平台免费模型列表为准，下方填的是示例 Qwen/Qwen2.5-7B-Instruct，若不可用请换成列表里的免费模型名。
       <ol><li>打开 <a href="https://siliconflow.cn/" target="_blank" rel="noopener">siliconflow.cn</a> 注册并登录；</li>
       <li>在控制台「API 密钥」里新建密钥并复制；</li>
       <li>粘贴到下方「API 密钥」，并确认「模型」是平台当前免费列表中的模型名。</li></ol>`},
@@ -97,7 +97,7 @@ const PROVIDERS = {
     guide:`<strong>Gemini（免费额度，大陆地区可能受限）</strong>：
       <ol><li>打开 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>，用 Google 账号登录；</li>
       <li>点击「Create API key」创建并复制密钥；</li>
-      <li>粘贴到下方「API 密钥」保存。大陆地区访问可能受限，连不上时请改用智谱等国内免费选项。</li></ol>`},
+      <li>粘贴到下方「API 密钥」保存。大陆地区访问可能受限，连不上时请改用硅基流动等国内免费选项。</li></ol>`},
   openai:{base:"https://api.openai.com/v1",model:"gpt-4o-mini",
     guide:`<strong>OpenAI</strong>：按量计费，需绑定支付方式充值；大陆地区访问可能受限。
       <ol><li>打开 <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a> 注册并登录；</li>
@@ -106,7 +106,7 @@ const PROVIDERS = {
   custom:{base:"",model:"",
     guide:`<strong>自定义</strong>：填任意 OpenAI 兼容接口的地址（通常以 <code>/v1</code> 结尾）、密钥和模型名，保存即可。`}
 };
-const DEFAULT_PROVIDER = "zhipu";
+const DEFAULT_PROVIDER = "siliconflow";
 
 const FALLBACK_SYSTEM_PROMPT = `你是一个知识点总结助手。用户向你提问，你先判断这个问题是否值得入库，再只输出 JSON，不要输出其他文字。
 入库识别（should_store）：
@@ -529,7 +529,7 @@ async function askAi(question){
   clearAskAreas();
   if(!settings.base || !settings.model || (!settings.key && !/localhost|127\.0\.0\.1/.test(settings.base))){
     status.className = "ask-status err";
-    status.textContent = "还没有配置 AI 接口。点下面「AI 设置」，按引导申请免费密钥（推荐智谱 GLM 免费模型）并填入，保存后再提问。";
+    status.textContent = "还没有配置 AI 接口。点下面「AI 设置」，按引导申请免费密钥（推荐硅基流动免费模型）并填入，保存后再提问。";
     return;
   }
   status.textContent = "AI 正在思考…";
