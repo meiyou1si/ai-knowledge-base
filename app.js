@@ -158,7 +158,10 @@ function loadEntries(){
   localStorage.setItem(LS_SAMPLE_VERSION, String(SAMPLE_VERSION));
   return seeded;
 }
-function saveEntries(){ localStorage.setItem(LS_ENTRIES, JSON.stringify(entries)); }
+function saveEntries(){
+  try{ const prev = localStorage.getItem(LS_ENTRIES); if(prev) localStorage.setItem("akb_entries_backup", prev); }catch(e){}
+  localStorage.setItem(LS_ENTRIES, JSON.stringify(entries));
+}
 function loadSettings(){
   let saved = {};
   try{ saved = JSON.parse(localStorage.getItem(LS_SETTINGS)) || {}; }catch(e){ saved = {}; }
@@ -270,7 +273,7 @@ function entryHtml(e){
     ${formulaHtml(e.formula)}
     ${e.pitfalls ? `<p class="pitfalls"><strong>【易错点】</strong>${esc(e.pitfalls)}</p>` : ""}
     ${relatedHtml(e)}
-    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button></div>
+    <div class="entry-actions"><button data-edit="${e.id}">编辑</button><button data-share="${e.id}">复制直达链接</button>${e.verified ? "" : `<button data-verify="${e.id}">标记已核实</button>`}</div>
   </article>`;
 }
 
@@ -456,6 +459,7 @@ function normalizeAiEntry(e){
   return {subject:String(e.subject), chapter:String(e.chapter), title:String(e.title),
     tag:e.tag === "plus" ? "plus" : "star", content:String(e.content),
     formula:String(e.formula || ""), pitfalls:String(e.pitfalls || ""), source:String(e.source || "AI 总结"),
+    model:settings.model || "", generatedAt:new Date().toISOString(),
     verified:false}; /* AI 入库默认待核实 */
 }
 /* 手动导入兜底：兼容 {entries:[…]}、{should_store,answer,entries} 或条目数组 */
@@ -587,6 +591,12 @@ document.addEventListener("click", ev => {
   if(t.closest("[data-home]")){ view = {type:"home"}; currentChapter = null; render(); closeDrawer(); window.scrollTo({top:0}); return; }
   const jump = t.closest("[data-jump-subject]");
   if(jump){ openSubject(jump.dataset.jumpSubject, jump.dataset.jumpChapter); return; }
+  const verify = t.closest("[data-verify]");
+  if(verify){
+    const e = entries.find(x => x.id === verify.dataset.verify);
+    if(e){ e.verified = true; saveEntries(); render(); }
+    return;
+  }
   const share = t.closest("[data-share]");
   if(share){
     const url = location.origin + location.pathname + "#entry-" + share.dataset.share;
@@ -773,6 +783,11 @@ $("#providerPreset").addEventListener("change", e => {
 });
 $("#settingsBtn").addEventListener("click", () => { fillSettings(); $("#settingsPanel").hidden = false; });
 $("#askSettingsLink").addEventListener("click", () => { fillSettings(); $("#settingsPanel").hidden = false; });
+$("#clearSecrets")?.addEventListener("click", () => {
+  if(!confirm("清除本机保存的 AI 密钥和 GitHub 令牌？条目数据不受影响。")) return;
+  settings.key = ""; settings.github.token = ""; saveSettings(); fillSettings();
+  $("#ghStatus").textContent = "密钥与令牌已清除。";
+});
 $("#settingsSave").addEventListener("click", () => {
   collectSettings(); $("#settingsPanel").hidden = true;
   $("#askStatus").className = "ask-status"; $("#askStatus").textContent = "设置已保存，可以提问了。";
@@ -921,6 +936,65 @@ $("#askBtn").addEventListener("click", () => { $("#askPanel").hidden = false; $(
 $("#askSubmit").addEventListener("click", () => {
   const q = $("#askInput").value.trim();
   if(q) askAi(q);
+});
+
+/* AI 自动出题：以条目+参考资料为依据，合一版 */
+async function readReferenceFile(file){
+  if(!file) return "";
+  if(/\.pdf$/i.test(file.name)){
+    if(!window.pdfjsLib){
+      await new Promise((res, rej) => {
+        const s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+        s.onload = res; s.onerror = rej; document.head.appendChild(s);
+      });
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+    }
+    const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+    let text = "";
+    for(let i = 1; i <= pdf.numPages; i++){
+      const page = await pdf.getPage(i);
+      const tc = await page.getTextContent();
+      text += tc.items.map(it => it.str).join(" ") + "\n";
+    }
+    if(text.trim().length < 50) throw new Error("这份 PDF 解析不出文字，可能是扫描版，请换文字版资料");
+    return text;
+  }
+  return await file.text();
+}
+$("#quizBtn")?.addEventListener("click", () => {
+  $("#quizSubject").innerHTML = [...subjects().keys()].map(s => `<option>${esc(s)}</option>`).join("");
+  $("#quizPanel").hidden = false;
+});
+$("#quizDownload")?.addEventListener("click", () =>
+  download("练习题-合一版.md", $("#quizOutput").value, "text/markdown"));
+$("#quizSubmit")?.addEventListener("click", async () => {
+  const status = $("#quizStatus"); status.className = "ask-status";
+  if(!settings.base || !settings.model || (!settings.key && !/localhost|127\.0\.0\.1/.test(settings.base))){
+    status.className = "ask-status err"; status.textContent = "还没有配置 AI 接口，请先在设置里填免费密钥。"; return;
+  }
+  const subject = $("#quizSubject").value;
+  const list = entries.filter(e => e.subject === subject);
+  if(!list.length){ status.className = "ask-status err"; status.textContent = "该科目还没有条目。"; return; }
+  $("#quizSubmit").disabled = true; status.textContent = "正在解析资料并出题…";
+  try{
+    const ref = await readReferenceFile($("#quizFile").files[0]);
+    const prompt = `你是备考出题老师。依据${ref ? "参考资料（以资料为准）" : "知识点条目"}出合一版练习题：题目与答案解析放在一起，每道题下紧跟解析，解析按「答案 → 知识点讲解 → 易错点」写，计算题逐步写公式和代入。每个知识点尽量覆盖，重点加重。用规范书面语言。题型题量：${$("#quizSpec").value}。输出 Markdown，每题标注依据来源。\n\n知识点条目：\n` +
+      list.map(e => `- ${e.chapter} / ${e.title}：${e.content}${e.pitfalls ? " 易错点：" + e.pitfalls : ""}`).join("\n") +
+      (ref ? `\n\n参考资料（节选）：\n${ref.slice(0, 24000)}` : "");
+    const resp = await fetch(settings.base.replace(/\/$/, "") + "/chat/completions", {
+      method:"POST",
+      headers:{"Content-Type":"application/json", ...(settings.key ? {Authorization:"Bearer " + settings.key} : {})},
+      body:JSON.stringify({model:settings.model, temperature:0.4, messages:[{role:"user", content:prompt}]})
+    });
+    if(!resp.ok) throw new Error(`接口返回 ${resp.status}：${(await resp.text()).slice(0,200)}`);
+    const data = await resp.json();
+    $("#quizOutput").value = data.choices?.[0]?.message?.content || "";
+    $("#quizOutput").hidden = false; $("#quizDownload").hidden = false;
+    status.textContent = "生成完成，可复制或下载 Markdown。题目由 AI 生成，请核对答案。";
+  }catch(err){
+    status.className = "ask-status err"; status.textContent = "出题失败：" + err.message;
+  }finally{ $("#quizSubmit").disabled = false; }
 });
 
 /* 主题 */
