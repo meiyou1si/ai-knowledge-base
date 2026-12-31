@@ -438,7 +438,7 @@ function renderSubject(subject){
   document.documentElement.style.setProperty("--subject-color", subjectColor(subject));
   let html = `<div class="breadcrumb"><button data-home="1">首页</button> / <button data-crumb-subject="${esc(subject)}">${esc(subject)}</button>${currentChapter ? ` / <button data-crumb-chapter="${esc(currentChapter)}">${esc(currentChapter)}</button>` : ""}</div>
     <h1>${esc(subject)}</h1>
-    <div class="stats">${all.length} 条 · ${chapters.size} 章 <button class="btn small danger" data-delete-subject="${esc(subject)}">删除科目</button></div>
+    <div class="stats">${all.length} 条 · ${chapters.size} 章</div>
     <div class="filter-bar">
       ${[["all","全部"],["star","★ 我问过的"],["plus","☆ AI 补充重点"],["weak","还不熟"]].map(([v,t]) =>
         `<button class="btn ${tagFilter===v?"on":""}" data-filter="${v}">${t}</button>`).join("")}
