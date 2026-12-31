@@ -52,7 +52,9 @@ fn rotate_backups(file: &PathBuf) {
     if file.exists() { let _ = std::fs::copy(file, dir.join(format!("{stem}.{}.bak", now_ms()))); }
 }
 fn save_array(path: &PathBuf, data: &Vec<Value>) -> bool {
-    if let Some(parent) = path.parent() { let _ = std::fs::create_dir_all(parent); }
+    if let Some(parent) = path.parent() {
+        if std::fs::create_dir_all(parent).is_err() { return false; }
+    }
     rotate_backups(path);
     let tmp = path.with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_string_pretty(data).unwrap_or("[]".into())).is_ok()
@@ -217,7 +219,7 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = format!("<script>window.akbToken='{}';window.akbVersion='0.3.5';", capture_token()) + "window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text()),connectCursor:()=>fetch('/api/connect-cursor',{method:'POST'}).then(r=>r.text()),connectWindsurf:()=>fetch('/api/connect-windsurf',{method:'POST'}).then(r=>r.text()),connectCline:()=>fetch('/api/connect-cline',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = format!("<script>window.akbToken='{}';window.akbVersion='0.3.6';", capture_token()) + "window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text()),connectCursor:()=>fetch('/api/connect-cursor',{method:'POST'}).then(r=>r.text()),connectWindsurf:()=>fetch('/api/connect-windsurf',{method:'POST'}).then(r=>r.text()),connectCline:()=>fetch('/api/connect-cline',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
@@ -287,9 +289,10 @@ fn start_server() -> u16 {
                             "sourceUrl": v["url"].as_str().unwrap_or(""),
                             "updatedAt": now_ms()
                         }));
-                        save_array(&entries_file(), &entries);
+                        let saved = save_array(&entries_file(), &entries);
                         let h1 = tiny_http::Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]).unwrap();
-                        let _ = req.respond(tiny_http::Response::from_string("{\"ok\":true}")
+                        let body = if saved { "{\"ok\":true}" } else { "{\"ok\":false,\"error\":\"保存失败，内容未入库\"}" };
+                        let _ = req.respond(tiny_http::Response::from_string(body)
                             .with_header(tiny_http::Header::from_bytes(&b"Content-Type"[..], &b"application/json"[..]).unwrap())
                             .with_header(h1));
                     }
@@ -348,13 +351,19 @@ fn call_tool(name: &str, args: &Value) -> Value {
                 merged["chapter"] = old["chapter"].clone();
                 merged["tag"] = json!(if old["tag"] == "star" || data["tag"] == "star" { "star" } else { "plus" });
                 entries[i] = merged.clone();
-                save_array(&entries_file(), &entries);
-                tool_reply(json!({"action": "merged", "entry": merged}))
+                if save_array(&entries_file(), &entries) {
+                    tool_reply(json!({"action": "merged", "entry": merged}))
+                } else {
+                    tool_reply(json!({"error": "保存失败，条目未入库"}))
+                }
             } else {
                 data["id"] = json!(uid());
                 entries.push(data.clone());
-                save_array(&entries_file(), &entries);
-                tool_reply(json!({"action": "added", "entry": data}))
+                if save_array(&entries_file(), &entries) {
+                    tool_reply(json!({"action": "added", "entry": data}))
+                } else {
+                    tool_reply(json!({"error": "保存失败，条目未入库"}))
+                }
             }
         }
         "list_entries" => {
@@ -383,8 +392,11 @@ fn call_tool(name: &str, args: &Value) -> Value {
                     }
                     entries[i]["updatedAt"] = json!(now_ms() as u64);
                     let entry = entries[i].clone();
-                    save_array(&entries_file(), &entries);
-                    tool_reply(json!({"action": "updated", "entry": entry}))
+                    if save_array(&entries_file(), &entries) {
+                        tool_reply(json!({"action": "updated", "entry": entry}))
+                    } else {
+                        tool_reply(json!({"error": "保存失败，更新未生效"}))
+                    }
                 }
                 None => tool_reply(json!({"error": format!("找不到 id={id} 的条目")})),
             }
@@ -451,7 +463,7 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.5"},
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.6"},
                 "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),
