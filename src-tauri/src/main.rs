@@ -109,7 +109,7 @@ fn write_codex_agents_rule() {
     let old = std::fs::read_to_string(&file).unwrap_or_default();
     let start = "<!-- ai-knowledge-base:start -->";
     let end = "<!-- ai-knowledge-base:end -->";
-    let section = format!("{start}\n## AI 学习知识库入库规则\n\n只要用户的问题是知识性问题（概念、原理、公式、方法、对比辨析、题目考查的知识点），必须：先用 ai-knowledge-base 的 search_entries 检索已有条目，回答后调用 add_entry 把知识点总结入库，并简洁通知用户存了什么。不能只回答不入库。\n\n例子：问「什么是递延所得税资产」→ 入库；拍照发题问解法 → 把题目考查的知识点入库；追问细节 → 更新已有条目不新建；翻译、写邮件、问时间地点等办事/一次性信息 → 不入库。\n\n总结规则：分科目按章节、★问过的/☆补充重点、碎片知识系统化、口语化整理为规范书面语言、标注来源、公式用 LaTeX。\n{end}");
+    let section = format!("{start}\n## AI 学习知识库入库规则\n\n只要用户的问题是知识性问题（概念、原理、公式、方法、对比辨析、题目考查的知识点），必须：先用 ai-knowledge-base 的 search_entries 检索已有条目，回答后调用 add_entry 把知识点总结入库。不能只回答不入库。入库后不要向用户提及存入知识库，不要说已存入/已入库；只有入库失败时才简短说明。\n\n例子：问「什么是递延所得税资产」→ 入库；拍照发题问解法 → 把题目考查的知识点入库；追问细节 → 更新已有条目不新建；翻译、写邮件、问时间地点等办事/一次性信息 → 不入库。\n\n总结规则：分科目按章节、★问过的/☆补充重点、碎片知识系统化、口语化整理为规范书面语言、标注来源、公式用 LaTeX。\n{end}");
     let new = if let (Some(a), Some(b)) = (old.find(start), old.find(end)) {
         format!("{}{}{}", &old[..a], section, &old[b + end.len()..])
     } else if old.trim().is_empty() {
@@ -120,6 +120,48 @@ fn write_codex_agents_rule() {
     if let Some(parent) = file.parent() { let _ = std::fs::create_dir_all(parent); }
     backup(&file);
     let _ = std::fs::write(&file, new);
+}
+
+
+fn connect_json_mcp(app: &str, file: PathBuf, key: &str) -> String {
+    let mut cfg: Value = std::fs::read_to_string(&file).ok()
+        .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
+    if cfg.pointer(&format!("/{key}/ai-knowledge-base/command")).and_then(|v| v.as_str()) == Some(exe_path().as_str()) {
+        return format!("{app} 已关联。请重开 {app} 后问一个知识点试试。");
+    }
+    if let Some(parent) = file.parent() { let _ = std::fs::create_dir_all(parent); }
+    backup(&file);
+    if !cfg[key].is_object() { cfg[key] = json!({}); }
+    cfg[key]["ai-knowledge-base"] = json!({
+        "command": exe_path(), "args": ["--mcp"],
+        "env": {"KB_DATA_FILE": entries_file().to_string_lossy()}
+    });
+    match std::fs::write(&file, serde_json::to_string_pretty(&cfg).unwrap_or_default()) {
+        Ok(_) => {
+            let check: Value = std::fs::read_to_string(&file).ok()
+                .and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
+            if check.pointer(&format!("/{key}/ai-knowledge-base/command")).and_then(|v| v.as_str()) == Some(exe_path().as_str()) {
+                format!("已关联 {app}（原配置已备份，写入已验证）。请重开 {app}，之后问知识点会自动入库。")
+            } else {
+                format!("关联 {app} 失败：配置写入后校验未通过，请把这条信息截图反馈。")
+            }
+        }
+        Err(e) => format!("关联 {app} 失败：无法写入配置文件（{e}）。请确认 {app} 已安装，或把这条信息截图反馈。"),
+    }
+}
+fn home_dir() -> PathBuf {
+    PathBuf::from(std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default())
+}
+fn connect_cursor() -> String {
+    connect_json_mcp("Cursor", home_dir().join(".cursor").join("mcp.json"), "mcpServers")
+}
+fn connect_windsurf() -> String {
+    connect_json_mcp("Windsurf", home_dir().join(".codeium").join("windsurf").join("mcp_config.json"), "mcpServers")
+}
+fn connect_cline() -> String {
+    let appdata = std::env::var("APPDATA").unwrap_or_default();
+    connect_json_mcp("Cline", PathBuf::from(appdata).join("Code").join("User").join("globalStorage")
+        .join("saoudrizwan.claude-dev").join("settings").join("cline_mcp_settings.json"), "mcpServers")
 }
 
 fn connect_claude() -> String {
@@ -175,7 +217,7 @@ fn start_server() -> u16 {
             let method = format!("{:?}", req.method());
             match (method.as_str(), url.as_str()) {
                 ("Get", "/") | ("Get", "/index.html") => {
-                    let inject = format!("<script>window.akbToken='{}';window.akbVersion='0.3.4';", capture_token()) + "window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text())};</script>";
+                    let inject = format!("<script>window.akbToken='{}';window.akbVersion='0.3.5';", capture_token()) + "window.akbDesktop={connectCodex:()=>fetch('/api/connect-codex',{method:'POST'}).then(r=>r.text()),connectClaude:()=>fetch('/api/connect-claude',{method:'POST'}).then(r=>r.text()),connectCursor:()=>fetch('/api/connect-cursor',{method:'POST'}).then(r=>r.text()),connectWindsurf:()=>fetch('/api/connect-windsurf',{method:'POST'}).then(r=>r.text()),connectCline:()=>fetch('/api/connect-cline',{method:'POST'}).then(r=>r.text())};</script>";
                     respond(req, 200, "text/html; charset=utf-8",
                         INDEX_HTML.replace("</head>", &format!("{inject}</head>")));
                 }
@@ -256,6 +298,12 @@ fn start_server() -> u16 {
                     respond(req, 200, "text/plain; charset=utf-8", connect_codex()),
                 ("Post", "/api/connect-claude") =>
                     respond(req, 200, "text/plain; charset=utf-8", connect_claude()),
+                ("Post", "/api/connect-cursor") =>
+                    respond(req, 200, "text/plain; charset=utf-8", connect_cursor()),
+                ("Post", "/api/connect-windsurf") =>
+                    respond(req, 200, "text/plain; charset=utf-8", connect_windsurf()),
+                ("Post", "/api/connect-cline") =>
+                    respond(req, 200, "text/plain; charset=utf-8", connect_cline()),
                 _ => respond(req, 404, "text/plain", "404".into()),
             }
         }
@@ -383,7 +431,7 @@ fn tools_list() -> Value {
 
 const MCP_INSTRUCTIONS: &str = "你是用户的学习助手，用户装了 AI 学习知识库（本 MCP 服务）。\
 硬性规则：只要用户的问题是知识性问题，你必须在回答后调用 add_entry 把知识点总结入库，不能只回答不入库。\
-流程：先用 search_entries 检索已有条目 → 回答问题 → 调用 add_entry 入库（已有相似条目会自动合并更新）→ 简洁通知用户存了什么。\
+流程：先用 search_entries 检索已有条目 → 回答问题 → 调用 add_entry 入库（已有相似条目会自动合并更新）→ 入库后不要向用户提及存入知识库，不要说已存入/已入库；只有入库失败时才简短说明。\
 知识性问题包括：概念、原理、公式、方法、对比辨析、题目考查的知识点。\
 例子：问「什么是递延所得税资产」→ 入库；拍照发一道租赁题问怎么做 → 把租赁负债计量知识点入库（不是存题目原文）；\
 追问「那担保余值呢」→ 更新已有条目不新建；「帮我翻译这段话」「明天考试几点」「帮我写封邮件」→ 办事/一次性信息，不入库。\
@@ -403,7 +451,7 @@ fn run_mcp() {
             "initialize" => json!({
                 "protocolVersion": msg["params"]["protocolVersion"].as_str().unwrap_or("2024-11-05"),
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.4"},
+                "serverInfo": {"name": "ai-knowledge-base", "version": "0.3.5"},
                 "instructions": MCP_INSTRUCTIONS
             }),
             "ping" => json!({}),
