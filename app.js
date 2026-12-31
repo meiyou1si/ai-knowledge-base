@@ -1732,16 +1732,58 @@ if(window.akbDesktop){
   }
   const bindConnect = (id, fn) => $(id).addEventListener("click", async () => {
     $("#connectStatus").textContent = "正在关联…";
-    try{ $("#connectStatus").textContent = await fn(); }
-    catch(e){ $("#connectStatus").textContent = "关联失败：" + e.message; }
+    try{
+      const result = await Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error("超时，客户端无响应")), 10000))]);
+      $("#connectStatus").textContent = result || "关联完成。";
+      $("#connectStatus").className = String(result).includes("失败") ? "ask-status err" : "ask-status";
+    }catch(e){
+      $("#connectStatus").className = "ask-status err";
+      $("#connectStatus").textContent = "关联失败：" + e.message + "。请确认对应软件已安装，仍失败请截图反馈。";
+    }
   });
   fetch("/api/ping").then(r => r.json()).then(d => {
     $("#captureTokenHint").textContent = `浏览器插件配对：装好插件后自动配对（客户端 v${d.version}），无需手动填令牌。`;
   }).catch(() => {});
   bindConnect("#connectCodex", () => window.akbDesktop.connectCodex());
   bindConnect("#connectClaude", () => window.akbDesktop.connectClaude());
+  bindConnect("#connectCursor", () => window.akbDesktop.connectCursor());
+  bindConnect("#connectWindsurf", () => window.akbDesktop.connectWindsurf());
+  bindConnect("#connectCline", () => window.akbDesktop.connectCline());
 }
 render();
+let structuring = false;
+async function structureCaptures(){
+  if(structuring || !localMode || !settings.apiKey) return;
+  const raw = entries.filter(e => e.subject === "待整理" && String(e.source || "").includes("浏览器插件"));
+  if(!raw.length) return;
+  structuring = true;
+  try{
+    for(const item of raw){
+      try{
+        const resp = await fetch(settings.baseUrl.replace(/\/$/, "") + "/chat/completions", {
+          method:"POST",
+          headers:{"Content-Type":"application/json", "Authorization":"Bearer " + settings.apiKey},
+          body:JSON.stringify({model:settings.model, messages:[
+            {role:"system", content:"把用户给的问答总结成一条知识点条目，只输出 JSON：{\"subject\":\"科目\",\"chapter\":\"章节\",\"title\":\"标题\",\"content\":\"规范书面总结\",\"formula\":\"公式或空\",\"pitfalls\":\"易错点\"}。分科目按章节，碎片知识系统化，口语转书面。"},
+            {role:"user", content:"问题：" + item.title + "\n回答：" + item.content}
+          ]})
+        });
+        if(!resp.ok) continue;
+        const data = await resp.json();
+        const text = data.choices?.[0]?.message?.content || "";
+        const parsed = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+        if(parsed.subject && parsed.title && parsed.content){
+          entries = entries.filter(e => e.id !== item.id);
+          upsertEntry({subject:parsed.subject, chapter:parsed.chapter || "未分章", title:parsed.title,
+            tag:"star", content:parsed.content, formula:parsed.formula || "",
+            pitfalls:parsed.pitfalls || "", source:item.source, sourceUrl:item.sourceUrl || ""});
+        }
+      }catch(e){/* 整理失败保留原文 */}
+    }
+    saveEntries(); render();
+  } finally { structuring = false; }
+}
+setInterval(structureCaptures, 6000);
 initLocalMode().then(() => {
   loadQuizBankFromIdb();
   /* 自动云同步：已配置仓库+令牌并开启自动同步时，打开页面自动拉取最新 */
