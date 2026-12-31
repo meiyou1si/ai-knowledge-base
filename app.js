@@ -363,10 +363,13 @@ function renderHome(){
     for(const [subject, chapters] of map){
       const list = [...chapters.values()].flat();
       const w = list.filter(e => e.mastery === "weak").length;
-      html += `<button class="recent-row" data-open-subject="${esc(subject)}">
-        <span>${esc(subject)}</span>
-        <span class="meta">${list.length} 条 · ${chapters.size} 章${w ? ` · 还不熟 ${w}` : ""}</span>
-      </button>`;
+      html += `<div class="recent-row">
+        <button class="subject-row-open" data-open-subject="${esc(subject)}">
+          <span>${esc(subject)}</span>
+          <span class="meta">${list.length} 条 · ${chapters.size} 章${w ? ` · 还不熟 ${w}` : ""}</span>
+        </button>
+        <button class="btn small danger" data-delete-subject="${esc(subject)}">删除科目</button>
+      </div>`;
     }
     if(quizBank.length){
       const q = quizBank[0];
@@ -1006,6 +1009,22 @@ document.addEventListener("click", ev => {
       quizBank = quizBank.filter(x => x.id !== q.id); saveQuizBank();
       if(view.type === "bankDetail") view = {type:"bank"};
       render();
+    }
+    return;
+  }
+  const delSubject = t.closest("[data-delete-subject]");
+  if(delSubject){
+    const subject = delSubject.dataset.deleteSubject;
+    const list = entries.filter(e => e.subject === subject);
+    const quizList = quizBank.filter(q => q.subject === subject);
+    if(list.length && confirm(`删除整个科目「${subject}」？\n将删除 ${list.length} 条知识点${quizList.length ? `和 ${quizList.length} 套该科练习题` : ""}，删了找不回来。`)){
+      recordDeleted(list.map(e => e.id));
+      entries = entries.filter(e => e.subject !== subject);
+      if(quizList.length){ quizBank = quizBank.filter(q => q.subject !== subject); saveQuizBank(); }
+      expanded.delete(subject);
+      currentChapter = null;
+      view = {type:"home"};
+      saveEntries(); render(); closeDrawer(); window.scrollTo({top:0});
     }
     return;
   }
